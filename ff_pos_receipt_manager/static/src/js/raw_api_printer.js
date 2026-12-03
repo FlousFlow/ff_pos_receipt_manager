@@ -189,12 +189,13 @@ async function connectRawPrinter(config, requestId) {
     // Start this fetch directly from the notification button click. Chrome only
     // shows its Loopback permission prompt for an explicit user gesture.
     console.info("FlousFlow printer trace: pairing request", { requestId });
-    const response = await fetch(pairRequestUrl, { mode: "cors", targetAddressSpace: "loopback" });
+    const configuredToken = config.ff_raw_api_token;
+    if (!configuredToken) throw bridgeResponseError({ error: "unauthorized", message: _t("Copy the printer token from FlousFlow settings into the POS configuration first.") }, 401, requestId);
+    const response = await fetch(pairRequestUrl, { mode: "cors", targetAddressSpace: "loopback", headers: { Authorization: `Bearer ${configuredToken}` } });
     const pair = await response.json().catch(() => ({}));
-    if (!response.ok || !pair.success || !pair.token || !pair.printer_address) {
+    if (!response.ok || !pair.success || !pair.printer_address) {
         throw bridgeResponseError(pair, response.status, requestId);
     }
-    config.ff_raw_api_token = pair.token;
     config.ff_raw_printer_address = pair.printer_address;
     console.info("FlousFlow printer trace: app pairing confirmed", { requestId, appRequestId: pair.request_id, stage: pair.stage });
     return pair;
@@ -422,7 +423,7 @@ async function postRawPayload(config, payload, requestId) {
     if (nativeBridge && typeof nativeBridge.printRaw === "function") {
         let result;
         try {
-            result = JSON.parse(nativeBridge.printRaw(requestId, JSON.stringify(payload)));
+            result = JSON.parse(await nativeBridge.printRaw(requestId, JSON.stringify(payload)));
         } catch (cause) {
             const error = new Error(cause?.message || _t("The native print bridge failed."));
             error.code = "native_bridge_failed";
@@ -445,17 +446,9 @@ async function postRawPayload(config, payload, requestId) {
     let token = config.ff_raw_api_token;
     let printerAddress = config.ff_raw_printer_address;
     if (!token || !printerAddress) {
-        const pairUrl = apiUrl.replace(/\/print\/raw(?:\?.*)?$/, "/pair");
-        const pairRequestUrl = `${pairUrl}${pairUrl.includes("?") ? "&" : "?"}request_id=${encodeURIComponent(requestId)}`;
-        const pairResponse = await fetch(pairRequestUrl, { mode: "cors", targetAddressSpace: "loopback" });
-        const pair = await pairResponse.json().catch(() => ({}));
-        if (!pairResponse.ok || !pair.success || !pair.token || !pair.printer_address) {
-            throw bridgeResponseError(pair, pairResponse.status, requestId);
-        }
-        token = pair.token;
+        const pair = await connectRawPrinter(config, requestId);
+        token = config.ff_raw_api_token;
         printerAddress = pair.printer_address;
-        config.ff_raw_api_token = token;
-        config.ff_raw_printer_address = printerAddress;
     }
     const response = await fetch(apiUrl, {
         method: "POST", mode: "cors", targetAddressSpace: "loopback",
