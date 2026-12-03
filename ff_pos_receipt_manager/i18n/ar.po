@@ -312,3 +312,33 @@ msgstr "نتيجة الطباعة غير مؤكدة. تحقق من الطابع�
 #: code:addons/ff_pos_receipt_manager/static/src/js/raw_api_printer.js:0
 msgid "Receipt sent to printer, but the print count could not be updated. Do not reprint unless needed."
 msgstr "تم إرسال الإيصال للطابعة، لكن تعذر تحديث عدد مرات الطباعة. لا تعد الطباعة إلا عند الحاجة."
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+#: code:addons/ff_pos_receipt_manager/static/src/js/navbar_sync_status_patch.js:0
+msgid "Checking paid order status"
+msgstr "جاري التحقق من حالة الطلبات المدفوعة"
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+#: code:addons/ff_pos_receipt_manager/static/src/js/navbar_sync_status_patch.js:0
+msgid "Offline: paid orders awaiting synchronization"
+msgstr "غير متصل: طلبات مدفوعة بانتظار المزامنة"
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+#: code:addons/ff_pos_receipt_manager/static/src/js/navbar_sync_status_patch.js:0
+msgid "Synchronizing POS orders"
+msgstr "جاري مزامنة طلبات نقطة البيع"
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+#: code:addons/ff_pos_receipt_manager/static/src/js/navbar_sync_status_patch.js:0
+msgid "Paid orders awaiting synchronization"
+msgstr "طلبات مدفوعة بانتظار المزامنة"
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+#: code:addons/ff_pos_receipt_manager/static/src/js/navbar_sync_status_patch.js:0
+msgid "No pending paid orders in this register"
+msgstr "لا توجد طلبات مدفوعة معلقة في هذا المنفذ"
