@@ -1,6 +1,6 @@
 {
     "name": "POS Receipt Manager",
-    "version": "20.0.1.3.13",
+    "version": "20.0.1.3.14",
     "category": "Sales/Point of Sale",
     "summary": "Configurable thermal receipt formatting for Odoo POS",
     "description": "Prepare browser POS receipts for configurable thermal paper widths without claiming hardware printer control.",
@@ -20,6 +20,8 @@
             "ff_pos_receipt_manager/static/src/js/receipt_layout.js",
             "ff_pos_receipt_manager/static/src/js/ticket_printer_patch.js",
             "ff_pos_receipt_manager/static/src/js/raw_api_printer.js",
+            "ff_pos_receipt_manager/static/src/js/barcode_rules_cache.js",
+            "ff_pos_receipt_manager/static/src/js/barcode_rules_cache_patch.js",
             "ff_pos_receipt_manager/static/src/js/paid_sync_status.js",
             "ff_pos_receipt_manager/static/src/js/navbar_sync_status_patch.js",
             "ff_pos_receipt_manager/static/src/xml/navbar_sync_status.xml",
