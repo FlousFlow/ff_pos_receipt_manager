@@ -154,7 +154,19 @@ function directPrintFailureMessage(error) {
 }
 
 function rawApiUrl(config) {
-    return config.ff_raw_api_url || "http://127.0.0.1:8765/print/raw";
+    const raw = config.ff_raw_api_url || "http://127.0.0.1:8765/print/raw";
+    let url;
+    try {
+        url = new URL(raw);
+    } catch {
+        throw bridgeResponseError({ error: "invalid_request", message: _t("The printer API URL must point to the local FlousFlow app.") }, 400);
+    }
+    if (url.protocol !== "http:" || !["127.0.0.1", "localhost"].includes(url.hostname) ||
+        url.port !== "8765" || url.pathname !== "/print/raw" || url.username || url.password ||
+        url.hash || url.search) {
+        throw bridgeResponseError({ error: "invalid_request", message: _t("The printer API URL must point to the local FlousFlow app.") }, 400);
+    }
+    return url.href;
 }
 
 function newPrintRequestId() {
@@ -191,7 +203,7 @@ async function connectRawPrinter(config, requestId) {
     console.info("FlousFlow printer trace: pairing request", { requestId });
     const configuredToken = config.ff_raw_api_token;
     if (!configuredToken) throw bridgeResponseError({ error: "unauthorized", message: _t("Copy the printer token from FlousFlow settings into the POS configuration first.") }, 401, requestId);
-    const response = await fetch(pairRequestUrl, { mode: "cors", targetAddressSpace: "loopback", headers: { Authorization: `Bearer ${configuredToken}` } });
+    const response = await fetch(pairRequestUrl, { mode: "cors", targetAddressSpace: "loopback", redirect: "error", cache: "no-store", headers: { Authorization: `Bearer ${configuredToken}` } });
     const pair = await response.json().catch(() => ({}));
     if (!response.ok || !pair.success || !pair.printer_address) {
         throw bridgeResponseError(pair, response.status, requestId);
@@ -215,6 +227,7 @@ async function readRawPrintStatus(config, requestId) {
                 response = await fetch(url, {
                     mode: "cors",
                     targetAddressSpace: "loopback",
+                    redirect: "error",
                     headers: { Authorization: `Bearer ${token}` },
                     signal: controller.signal,
                     cache: "no-store",
@@ -425,9 +438,10 @@ async function postRawPayload(config, payload, requestId) {
         try {
             result = JSON.parse(await nativeBridge.printRaw(requestId, JSON.stringify(payload)));
         } catch (cause) {
-            const error = new Error(cause?.message || _t("The native print bridge failed."));
-            error.code = "native_bridge_failed";
-            error.stage = "native_bridge";
+            // A rejected Promise or malformed reply does not prove that printing failed.
+            const error = new Error(_t("Print outcome unknown. Check the printer before requesting another copy."));
+            error.code = "delivery_unknown";
+            error.stage = "delivery_unknown";
             error.requestId = requestId;
             throw error;
         }
@@ -451,7 +465,7 @@ async function postRawPayload(config, payload, requestId) {
         printerAddress = pair.printer_address;
     }
     const response = await fetch(apiUrl, {
-        method: "POST", mode: "cors", targetAddressSpace: "loopback",
+        method: "POST", mode: "cors", targetAddressSpace: "loopback", redirect: "error", cache: "no-store",
         headers: {
             Authorization: `Bearer ${token}`,
             "Content-Type": "application/json",

@@ -1,0 +1,65 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+
+// Execute actual addon functions, replacing only Odoo module imports/patch registration.
+// This validates the transport contract, not the complete POS UI.
+const source = readFileSync(new URL("../ff_pos_receipt_manager/static/src/js/raw_api_printer.js", import.meta.url), "utf8")
+    .replace(/^import .*;\s*$/gm, "");
+function load({ bridge, fetch } = {}) {
+    const context = vm.createContext({
+        URL, console: { info() {}, warn() {}, error() {} }, _t: (x) => x,
+        patch() {}, PosTicketPrinterPlugin: class {}, FlousFlowPrint: bridge,
+        fetch: fetch || (() => { throw new Error("Unexpected browser request"); }),
+    });
+    vm.runInContext(source, context);
+    return context;
+}
+const id = "contract_test_001";
+const payload = { protocol: "ESC_POS", payload_base64: "AQID" };
+const success = { success: true, stage: "bluetooth_write_completed" };
+const response = (body, status = 200) => ({ ok: status >= 200 && status < 300, status, json: async () => body });
+
+test("supports both synchronous old and asynchronous new native bridge", async () => {
+    for (const bridge of [
+        { printRaw: (request, body) => { assert.equal(request, id); assert.equal(JSON.parse(body).protocol, "ESC_POS"); return JSON.stringify(success); } },
+        { printRaw: async () => JSON.stringify(success) },
+    ]) {
+        const ctx = load({ bridge });
+        assert.equal((await ctx.postRawPayload({}, payload, id)).stage, success.stage);
+    }
+});
+test("ambiguous native reply never falls back to browser send", async () => {
+    for (const printRaw of [async () => { throw Error("timeout"); }, () => "not-json"]) {
+        let sends = 0;
+        const ctx = load({ bridge: { printRaw }, fetch: () => { sends++; throw Error("duplicate"); } });
+        await assert.rejects(ctx.postRawPayload({}, payload, id), { code: "delivery_unknown" });
+        assert.equal(sends, 0);
+    }
+});
+test("browser pairing requires an explicit token and never replaces it with response token", async () => {
+    const calls = [];
+    const ctx = load({ fetch: async (url, options) => {
+        calls.push([url, options]);
+        return response({ ...success, printer_address: "AA:BB:CC:DD:EE:FF", token: "untrusted-returned-token" });
+    }});
+    await assert.rejects(ctx.connectRawPrinter({}, id), { status: 401 });
+    assert.equal(calls.length, 0);
+    const config = { ff_raw_api_token: "configured-token" };
+    await ctx.postRawPayload(config, payload, id);
+    assert.equal(config.ff_raw_api_token, "configured-token");
+    assert.equal(calls.length, 2);
+    assert.equal(calls[0][1].headers.Authorization, "Bearer configured-token");
+    assert.equal(calls[1][1].headers.Authorization, "Bearer configured-token");
+    assert.equal(calls[1][1].redirect, "error");
+    assert.equal(JSON.parse(calls[1][1].body).request_id, id);
+});
+test("rejects non-loopback and altered endpoint before sending credentials", async () => {
+    let sends = 0;
+    const ctx = load({ fetch: () => { sends++; throw Error("unexpected send"); } });
+    for (const url of ["https://example.com/print/raw", "http://127.0.0.1:8765/other", "http://127.0.0.1:8765/print/raw?token=x", "http://localhost:9999/print/raw"]) {
+        await assert.rejects(ctx.postRawPayload({ ff_raw_api_url: url, ff_raw_api_token: "secret", ff_raw_printer_address: "printer" }, payload, id), { status: 400 });
+    }
+    assert.equal(sends, 0);
+});

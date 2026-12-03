@@ -288,3 +288,21 @@ msgstr "افتح نقطة البيع من تطبيق FlousFlow Print للطبا�
 #: code:addons/ff_pos_receipt_manager/static/src/js/raw_api_printer.js:0
 msgid "Open POS in FlousFlow Print"
 msgstr "فتح نقطة البيع في FlousFlow Print"
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+#: code:addons/ff_pos_receipt_manager/static/src/js/raw_api_printer.js:0
+msgid "The printer API URL must point to the local FlousFlow app."
+msgstr "يجب أن يشير عنوان واجهة الطباعة إلى تطبيق FlousFlow المحلي."
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+#: code:addons/ff_pos_receipt_manager/static/src/js/raw_api_printer.js:0
+msgid "Copy the printer token from FlousFlow settings into the POS configuration first."
+msgstr "انسخ رمز الطباعة من إعدادات FlousFlow إلى إعدادات نقطة البيع أولاً."
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+#: code:addons/ff_pos_receipt_manager/static/src/js/raw_api_printer.js:0
+msgid "Print outcome unknown. Check the printer before requesting another copy."
+msgstr "نتيجة الطباعة غير مؤكدة. تحقق من الطابعة قبل طلب نسخة أخرى."
