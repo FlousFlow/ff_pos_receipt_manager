@@ -306,3 +306,9 @@ msgstr "انسخ رمز الطباعة من إعدادات FlousFlow إلى إع
 #: code:addons/ff_pos_receipt_manager/static/src/js/raw_api_printer.js:0
 msgid "Print outcome unknown. Check the printer before requesting another copy."
 msgstr "نتيجة الطباعة غير مؤكدة. تحقق من الطابعة قبل طلب نسخة أخرى."
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+#: code:addons/ff_pos_receipt_manager/static/src/js/raw_api_printer.js:0
+msgid "Receipt sent to printer, but the print count could not be updated. Do not reprint unless needed."
+msgstr "تم إرسال الإيصال للطابعة، لكن تعذر تحديث عدد مرات الطباعة. لا تعد الطباعة إلا عند الحاجة."

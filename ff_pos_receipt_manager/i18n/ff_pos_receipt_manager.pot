@@ -305,3 +305,9 @@ msgstr ""
 #: code:addons/ff_pos_receipt_manager/static/src/js/raw_api_printer.js:0
 msgid "Print outcome unknown. Check the printer before requesting another copy."
 msgstr ""
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+#: code:addons/ff_pos_receipt_manager/static/src/js/raw_api_printer.js:0
+msgid "Receipt sent to printer, but the print count could not be updated. Do not reprint unless needed."
+msgstr ""

@@ -498,15 +498,15 @@ async function sendStructuredReceiptToRawApi(config, data, requestId) {
     return { successful: true, bytes: result.bytes_sent, elapsedMs: result.elapsed_ms, stage: result.stage };
 }
 
-async function sendReceiptToRawApi(config, data, canvas = null, requestId) {
+async function sendReceiptToRawApi(config, data, getCanvas, requestId) {
     try {
         return await sendStructuredReceiptToRawApi(config, data, requestId);
     } catch (error) {
         // Older bridge builds reject the structured protocol before opening Bluetooth.
         // Keep the existing raster path as a safe compatibility fallback.
-        if (canvas && (error.status === 400 || error.status === 415) && error.code === "invalid_request") {
+        if (getCanvas && (error.status === 400 || error.status === 415) && error.code === "invalid_request") {
             console.warn("FlousFlow structured protocol unavailable; using raster fallback");
-            return await sendCanvasToRawApi(config, canvas, requestId);
+            return await sendCanvasToRawApi(config, await getCanvas(), requestId);
         }
         throw error;
     }
@@ -531,12 +531,23 @@ patch(PosTicketPrinterPlugin.prototype, {
             } = options;
             try {
                 const data = this.getOrderReceiptData(order, { basic, simplified });
-                const iframe = await this.generateIframe("point_of_sale.pos_order_receipt", data);
-                const canvas = await this.generateImage(iframe);
-                const result = await sendReceiptToRawApi(config, data, canvas, requestId);
+                // Structured local printing needs no HTML/image assets or server calls.
+                // Only older bridges rejecting the protocol need raster rendering.
+                const getCanvas = async () => {
+                    const iframe = await this.generateIframe("point_of_sale.pos_order_receipt", data);
+                    return this.generateImage(iframe);
+                };
+                const result = await sendReceiptToRawApi(config, data, getCanvas, requestId);
                 this.notification.add(bridgeSuccessMessage(requestId, result.stage), { type: "success" });
                 if (!printBillActionTriggered) {
-                    await this.markReceiptAsPrinted(order);
+                    try {
+                        await this.markReceiptAsPrinted(order);
+                    } catch (error) {
+                        // A bookkeeping/RPC failure must not turn a completed Bluetooth
+                        // send into a failed print or offer another physical copy.
+                        console.warn("FlousFlow print completed; receipt count update failed", { requestId });
+                        this.notification.add(_t("Receipt sent to printer, but the print count could not be updated. Do not reprint unless needed."), { type: "warning" });
+                    }
                 } else if (!order.nb_print) {
                     order.nb_print = 0;
                 }
@@ -591,11 +602,11 @@ patch(PosTicketPrinterPlugin.prototype, {
         if (config.ff_receipt_manager_enabled && config.ff_receipt_print_mode === "raw_api") {
             console.info("FlousFlow POS direct ESC/POS path selected");
             try {
-                const canvas = options.image || await this.generateImage(options.iframe);
+                const getCanvas = async () => options.image || await this.generateImage(options.iframe);
                 const data = options.data || null;
                 const result = data
-                    ? await sendReceiptToRawApi(config, data, canvas, requestId)
-                    : await sendCanvasToRawApi(config, canvas, requestId);
+                    ? await sendReceiptToRawApi(config, data, getCanvas, requestId)
+                    : await sendCanvasToRawApi(config, await getCanvas(), requestId);
                 this.notification.add(bridgeSuccessMessage(requestId, result.stage), { type: "success" });
                 return { successful: result.successful };
             } catch (error) {

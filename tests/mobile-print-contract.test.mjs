@@ -10,7 +10,7 @@ const source = readFileSync(new URL("../ff_pos_receipt_manager/static/src/js/raw
 function load({ bridge, fetch } = {}) {
     const context = vm.createContext({
         URL, console: { info() {}, warn() {}, error() {} }, _t: (x) => x,
-        patch() {}, PosTicketPrinterPlugin: class {}, FlousFlowPrint: bridge,
+        patch(_target, methods) { context.patchedMethods = methods; }, PosTicketPrinterPlugin: class {}, FlousFlowPrint: bridge,
         fetch: fetch || (() => { throw new Error("Unexpected browser request"); }),
     });
     vm.runInContext(source, context);
@@ -62,4 +62,40 @@ test("rejects non-loopback and altered endpoint before sending credentials", asy
         await assert.rejects(ctx.postRawPayload({ ff_raw_api_url: url, ff_raw_api_token: "secret", ff_raw_printer_address: "printer" }, payload, id), { status: 400 });
     }
     assert.equal(sends, 0);
+});
+
+test("structured receipt sends without generating an iframe or canvas", async () => {
+    let sends = 0;
+    const ctx = load({ bridge: { printRaw: async (_id, body) => {
+        sends++;
+        assert.equal(JSON.parse(body).protocol, "ESC_POS_STRUCTURED");
+        return JSON.stringify(success);
+    }}});
+    const result = await ctx.sendReceiptToRawApi({}, { company: { name: "Test" } }, () => {
+        throw Error("Offline image rendering unavailable");
+    }, id);
+    assert.equal(result.successful, true);
+    assert.equal(sends, 1);
+});
+
+test("receipt count failure after successful print does not report physical send failure", async () => {
+    const ctx = load({ bridge: { printRaw: async () => JSON.stringify(success) } });
+    const notices = [];
+    const plugin = {
+        config: { ff_receipt_manager_enabled: true, ff_receipt_print_mode: "raw_api" },
+        getOrderReceiptData: () => ({ company: { name: "Test" } }),
+        generateIframe: async () => { throw Error("must not render online assets"); },
+        markReceiptAsPrinted: async () => { throw Error("offline RPC failure"); },
+        notification: { add: (msg, opts) => notices.push({ msg, type: opts.type }) },
+    };
+    const result = await ctx.patchedMethods.printOrderReceipt.call(plugin, { order: {}, ff_print_request_id: id });
+    assert.equal(result.successful, true);
+    assert.deepEqual(notices.map(n => n.type), ["success", "warning"]);
+});
+
+test("ambiguous structured delivery never invokes raster fallback", async () => {
+    const ctx = load({ bridge: { printRaw: async () => { throw Error("transport timeout"); } } });
+    let rendered = false;
+    await assert.rejects(ctx.sendReceiptToRawApi({}, { company: { name: "Test" } }, () => { rendered = true; }, id), { code: "delivery_unknown" });
+    assert.equal(rendered, false);
 });
