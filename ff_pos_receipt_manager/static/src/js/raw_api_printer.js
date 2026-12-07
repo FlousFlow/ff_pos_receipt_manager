@@ -1,5 +1,6 @@
 import { _t } from "@web/core/l10n/translation";
 import { patch } from "@web/core/utils/patch";
+import { readNativePrintResult } from "./native_print_result";
 import { PosTicketPrinterPlugin } from "@point_of_sale/app/plugins/pos_ticket_printer_plugin";
 
 function trimCanvas(canvas) {
@@ -422,11 +423,14 @@ async function postRawPayload(config, payload, requestId) {
     if (nativeBridge && typeof nativeBridge.printRaw === "function") {
         let result;
         try {
-            result = JSON.parse(nativeBridge.printRaw(requestId, JSON.stringify(payload)));
+            result = await readNativePrintResult(nativeBridge, requestId, payload);
         } catch (cause) {
-            const error = new Error(cause?.message || _t("The native print bridge failed."));
-            error.code = "native_bridge_failed";
-            error.stage = "native_bridge";
+            // The native call may already have written to Bluetooth. Do not retry
+            // or fall back to another transport when the outcome is unknown.
+            console.warn("FlousFlow native print outcome unknown", { requestId, cause });
+            const error = new Error(_t("Print outcome unknown; check printer before retrying."));
+            error.code = "delivery_unknown";
+            error.stage = "delivery_unknown";
             error.requestId = requestId;
             throw error;
         }
