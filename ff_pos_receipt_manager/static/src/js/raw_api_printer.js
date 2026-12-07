@@ -1,5 +1,6 @@
 import { _t } from "@web/core/l10n/translation";
 import { patch } from "@web/core/utils/patch";
+import { readNativePrintResult } from "./native_print_result";
 import { PosTicketPrinterPlugin } from "@point_of_sale/app/plugins/pos_ticket_printer_plugin";
 
 function trimCanvas(canvas) {
@@ -436,7 +437,7 @@ async function postRawPayload(config, payload, requestId) {
     if (nativeBridge && typeof nativeBridge.printRaw === "function") {
         let result;
         try {
-            result = JSON.parse(await nativeBridge.printRaw(requestId, JSON.stringify(payload)));
+            result = await readNativePrintResult(nativeBridge, requestId, payload);
         } catch (cause) {
             // A rejected Promise or malformed reply does not prove that printing failed.
             const error = new Error(_t("Print outcome unknown. Check the printer before requesting another copy."));

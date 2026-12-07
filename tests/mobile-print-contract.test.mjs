@@ -7,13 +7,14 @@ import vm from "node:vm";
 // This validates the transport contract, not the complete POS UI.
 const source = readFileSync(new URL("../ff_pos_receipt_manager/static/src/js/raw_api_printer.js", import.meta.url), "utf8")
     .replace(/^import .*;\s*$/gm, "");
+const nativeSource = readFileSync(new URL("../ff_pos_receipt_manager/static/src/js/native_print_result.js", import.meta.url), "utf8").replace(/^export /gm, "");
 function load({ bridge, fetch } = {}) {
     const context = vm.createContext({
         URL, console: { info() {}, warn() {}, error() {} }, _t: (x) => x,
         patch(_target, methods) { context.patchedMethods = methods; }, PosTicketPrinterPlugin: class {}, FlousFlowPrint: bridge,
         fetch: fetch || (() => { throw new Error("Unexpected browser request"); }),
     });
-    vm.runInContext(source, context);
+    vm.runInContext(nativeSource + "\n" + source, context);
     return context;
 }
 const id = "contract_test_001";
@@ -98,4 +99,19 @@ test("ambiguous structured delivery never invokes raster fallback", async () => 
     let rendered = false;
     await assert.rejects(ctx.sendReceiptToRawApi({}, { company: { name: "Test" } }, () => { rendered = true; }, id), { code: "delivery_unknown" });
     assert.equal(rendered, false);
+});
+
+
+test("invalid and mismatched native results never resend or fall back", async () => {
+    for (const reply of [null, {}, {success: "true"}, {success: true, request_id: "other"}]) {
+        let calls = 0;
+        const ctx = load({ bridge: { printRaw: async () => { calls++; return reply; } } });
+        await assert.rejects(ctx.postRawPayload({}, payload, id), {code: "delivery_unknown"});
+        assert.equal(calls, 1);
+    }
+});
+
+test("native object response is accepted when it matches the request", async () => {
+    const ctx = load({ bridge: { printRaw: async () => ({...success, request_id: id}) } });
+    assert.equal((await ctx.postRawPayload({}, payload, id)).success, true);
 });
