@@ -287,3 +287,57 @@ msgstr ""
 #: code:addons/ff_pos_receipt_manager/static/src/js/raw_api_printer.js:0
 msgid "Open POS in FlousFlow Print"
 msgstr ""
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+#: code:addons/ff_pos_receipt_manager/static/src/js/raw_api_printer.js:0
+msgid "The printer API URL must point to the local FlousFlow app."
+msgstr ""
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+#: code:addons/ff_pos_receipt_manager/static/src/js/raw_api_printer.js:0
+msgid "Copy the printer token from FlousFlow settings into the POS configuration first."
+msgstr ""
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+#: code:addons/ff_pos_receipt_manager/static/src/js/raw_api_printer.js:0
+msgid "Print outcome unknown. Check the printer before requesting another copy."
+msgstr ""
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+#: code:addons/ff_pos_receipt_manager/static/src/js/raw_api_printer.js:0
+msgid "Receipt sent to printer, but the print count could not be updated. Do not reprint unless needed."
+msgstr ""
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+#: code:addons/ff_pos_receipt_manager/static/src/js/navbar_sync_status_patch.js:0
+msgid "Checking paid order status"
+msgstr ""
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+#: code:addons/ff_pos_receipt_manager/static/src/js/navbar_sync_status_patch.js:0
+msgid "Offline: paid orders awaiting synchronization"
+msgstr ""
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+#: code:addons/ff_pos_receipt_manager/static/src/js/navbar_sync_status_patch.js:0
+msgid "Synchronizing POS orders"
+msgstr ""
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+#: code:addons/ff_pos_receipt_manager/static/src/js/navbar_sync_status_patch.js:0
+msgid "Paid orders awaiting synchronization"
+msgstr ""
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+#: code:addons/ff_pos_receipt_manager/static/src/js/navbar_sync_status_patch.js:0
+msgid "No pending paid orders in this register"
+msgstr ""

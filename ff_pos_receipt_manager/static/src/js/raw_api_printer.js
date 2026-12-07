@@ -155,7 +155,19 @@ function directPrintFailureMessage(error) {
 }
 
 function rawApiUrl(config) {
-    return config.ff_raw_api_url || "http://127.0.0.1:8765/print/raw";
+    const raw = config.ff_raw_api_url || "http://127.0.0.1:8765/print/raw";
+    let url;
+    try {
+        url = new URL(raw);
+    } catch {
+        throw bridgeResponseError({ error: "invalid_request", message: _t("The printer API URL must point to the local FlousFlow app.") }, 400);
+    }
+    if (url.protocol !== "http:" || !["127.0.0.1", "localhost"].includes(url.hostname) ||
+        url.port !== "8765" || url.pathname !== "/print/raw" || url.username || url.password ||
+        url.hash || url.search) {
+        throw bridgeResponseError({ error: "invalid_request", message: _t("The printer API URL must point to the local FlousFlow app.") }, 400);
+    }
+    return url.href;
 }
 
 function newPrintRequestId() {
@@ -190,12 +202,13 @@ async function connectRawPrinter(config, requestId) {
     // Start this fetch directly from the notification button click. Chrome only
     // shows its Loopback permission prompt for an explicit user gesture.
     console.info("FlousFlow printer trace: pairing request", { requestId });
-    const response = await fetch(pairRequestUrl, { mode: "cors", targetAddressSpace: "loopback" });
+    const configuredToken = config.ff_raw_api_token;
+    if (!configuredToken) throw bridgeResponseError({ error: "unauthorized", message: _t("Copy the printer token from FlousFlow settings into the POS configuration first.") }, 401, requestId);
+    const response = await fetch(pairRequestUrl, { mode: "cors", targetAddressSpace: "loopback", redirect: "error", cache: "no-store", headers: { Authorization: `Bearer ${configuredToken}` } });
     const pair = await response.json().catch(() => ({}));
-    if (!response.ok || !pair.success || !pair.token || !pair.printer_address) {
+    if (!response.ok || !pair.success || !pair.printer_address) {
         throw bridgeResponseError(pair, response.status, requestId);
     }
-    config.ff_raw_api_token = pair.token;
     config.ff_raw_printer_address = pair.printer_address;
     console.info("FlousFlow printer trace: app pairing confirmed", { requestId, appRequestId: pair.request_id, stage: pair.stage });
     return pair;
@@ -215,6 +228,7 @@ async function readRawPrintStatus(config, requestId) {
                 response = await fetch(url, {
                     mode: "cors",
                     targetAddressSpace: "loopback",
+                    redirect: "error",
                     headers: { Authorization: `Bearer ${token}` },
                     signal: controller.signal,
                     cache: "no-store",
@@ -425,10 +439,8 @@ async function postRawPayload(config, payload, requestId) {
         try {
             result = await readNativePrintResult(nativeBridge, requestId, payload);
         } catch (cause) {
-            // The native call may already have written to Bluetooth. Do not retry
-            // or fall back to another transport when the outcome is unknown.
-            console.warn("FlousFlow native print outcome unknown", { requestId, cause });
-            const error = new Error(_t("Print outcome unknown; check printer before retrying."));
+            // A rejected Promise or malformed reply does not prove that printing failed.
+            const error = new Error(_t("Print outcome unknown. Check the printer before requesting another copy."));
             error.code = "delivery_unknown";
             error.stage = "delivery_unknown";
             error.requestId = requestId;
@@ -449,20 +461,12 @@ async function postRawPayload(config, payload, requestId) {
     let token = config.ff_raw_api_token;
     let printerAddress = config.ff_raw_printer_address;
     if (!token || !printerAddress) {
-        const pairUrl = apiUrl.replace(/\/print\/raw(?:\?.*)?$/, "/pair");
-        const pairRequestUrl = `${pairUrl}${pairUrl.includes("?") ? "&" : "?"}request_id=${encodeURIComponent(requestId)}`;
-        const pairResponse = await fetch(pairRequestUrl, { mode: "cors", targetAddressSpace: "loopback" });
-        const pair = await pairResponse.json().catch(() => ({}));
-        if (!pairResponse.ok || !pair.success || !pair.token || !pair.printer_address) {
-            throw bridgeResponseError(pair, pairResponse.status, requestId);
-        }
-        token = pair.token;
+        const pair = await connectRawPrinter(config, requestId);
+        token = config.ff_raw_api_token;
         printerAddress = pair.printer_address;
-        config.ff_raw_api_token = token;
-        config.ff_raw_printer_address = printerAddress;
     }
     const response = await fetch(apiUrl, {
-        method: "POST", mode: "cors", targetAddressSpace: "loopback",
+        method: "POST", mode: "cors", targetAddressSpace: "loopback", redirect: "error", cache: "no-store",
         headers: {
             Authorization: `Bearer ${token}`,
             "Content-Type": "application/json",
@@ -495,15 +499,15 @@ async function sendStructuredReceiptToRawApi(config, data, requestId) {
     return { successful: true, bytes: result.bytes_sent, elapsedMs: result.elapsed_ms, stage: result.stage };
 }
 
-async function sendReceiptToRawApi(config, data, canvas = null, requestId) {
+async function sendReceiptToRawApi(config, data, getCanvas, requestId) {
     try {
         return await sendStructuredReceiptToRawApi(config, data, requestId);
     } catch (error) {
         // Older bridge builds reject the structured protocol before opening Bluetooth.
         // Keep the existing raster path as a safe compatibility fallback.
-        if (canvas && (error.status === 400 || error.status === 415) && error.code === "invalid_request") {
+        if (getCanvas && (error.status === 400 || error.status === 415) && error.code === "invalid_request") {
             console.warn("FlousFlow structured protocol unavailable; using raster fallback");
-            return await sendCanvasToRawApi(config, canvas, requestId);
+            return await sendCanvasToRawApi(config, await getCanvas(), requestId);
         }
         throw error;
     }
@@ -528,12 +532,23 @@ patch(PosTicketPrinterPlugin.prototype, {
             } = options;
             try {
                 const data = this.getOrderReceiptData(order, { basic, simplified });
-                const iframe = await this.generateIframe("point_of_sale.pos_order_receipt", data);
-                const canvas = await this.generateImage(iframe);
-                const result = await sendReceiptToRawApi(config, data, canvas, requestId);
+                // Structured local printing needs no HTML/image assets or server calls.
+                // Only older bridges rejecting the protocol need raster rendering.
+                const getCanvas = async () => {
+                    const iframe = await this.generateIframe("point_of_sale.pos_order_receipt", data);
+                    return this.generateImage(iframe);
+                };
+                const result = await sendReceiptToRawApi(config, data, getCanvas, requestId);
                 this.notification.add(bridgeSuccessMessage(requestId, result.stage), { type: "success" });
                 if (!printBillActionTriggered) {
-                    await this.markReceiptAsPrinted(order);
+                    try {
+                        await this.markReceiptAsPrinted(order);
+                    } catch (error) {
+                        // A bookkeeping/RPC failure must not turn a completed Bluetooth
+                        // send into a failed print or offer another physical copy.
+                        console.warn("FlousFlow print completed; receipt count update failed", { requestId });
+                        this.notification.add(_t("Receipt sent to printer, but the print count could not be updated. Do not reprint unless needed."), { type: "warning" });
+                    }
                 } else if (!order.nb_print) {
                     order.nb_print = 0;
                 }
@@ -588,11 +603,11 @@ patch(PosTicketPrinterPlugin.prototype, {
         if (config.ff_receipt_manager_enabled && config.ff_receipt_print_mode === "raw_api") {
             console.info("FlousFlow POS direct ESC/POS path selected");
             try {
-                const canvas = options.image || await this.generateImage(options.iframe);
+                const getCanvas = async () => options.image || await this.generateImage(options.iframe);
                 const data = options.data || null;
                 const result = data
-                    ? await sendReceiptToRawApi(config, data, canvas, requestId)
-                    : await sendCanvasToRawApi(config, canvas, requestId);
+                    ? await sendReceiptToRawApi(config, data, getCanvas, requestId)
+                    : await sendCanvasToRawApi(config, await getCanvas(), requestId);
                 this.notification.add(bridgeSuccessMessage(requestId, result.stage), { type: "success" });
                 return { successful: result.successful };
             } catch (error) {
