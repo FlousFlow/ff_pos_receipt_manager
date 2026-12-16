@@ -22,3 +22,8 @@ test("online is not proof of synchronization while paid orders remain", () => {
     assert.deepEqual(getPaidSyncStatus(pos({orders:[paid("a")],syncing:["a"]})), { kind:"syncing", count:1 });
     assert.deepEqual(getPaidSyncStatus(pos({orders:[{uuid:"a",state:"paid",isUnsyncedPaid:false}]})), {kind:"clear",count:0});
 });
+test("include pending durability flags even before a paid order is visible", () => {
+    const register = pos({orders:[paid("a")]});
+    register.data.localUnsyncedPaidOrderUuids = () => new Set(["a", "b"]);
+    assert.deepEqual(getPaidSyncStatus(register), {kind:"pending", count:2});
+});

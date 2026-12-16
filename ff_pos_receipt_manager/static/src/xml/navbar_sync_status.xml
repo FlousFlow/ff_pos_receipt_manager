@@ -2,6 +2,9 @@
 <templates id="template" xml:space="preserve">
     <t t-inherit="point_of_sale.Navbar" t-inherit-mode="extension">
         <xpath expr="//div[hasclass('status-buttons')]/div[hasclass('oe_status')]" position="before">
+            <span t-if="this.ffConnection" class="badge text-bg-warning" t-out="this.ffConnection"/>
+            <span t-if="!this.ffCatalogVerified" class="badge text-bg-warning">Catalog unverified</span>
+            <span t-else="" class="badge text-bg-success" title="Product barcodes verified at last check" data-ff-catalog="verified"><i class="fa fa-barcode"/></span>
             <t t-set="ffStatus" t-value="this.ffPaidSyncStatus"/>
             <span class="badge rounded-pill flex-shrink-0" t-att-class="ffStatus.css"
                   t-att-title="ffStatus.label" t-att-aria-label="ffStatus.label + (ffStatus.count === null ? '' : ': ' + ffStatus.count)"

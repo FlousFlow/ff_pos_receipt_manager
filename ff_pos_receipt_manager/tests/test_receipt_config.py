@@ -25,3 +25,10 @@ class TestReceiptConfig(TransactionCase):
         })
         with self.assertRaises(ValidationError):
             config._check_receipt_dimensions()
+
+    def test_full_catalog_limit_is_register_specific(self):
+        limited = self.env["pos.config"].new({"name": "Limited"})
+        full = self.env["pos.config"].new({"name": "Full", "ff_full_pos_catalog": True})
+        self.assertGreater(limited._get_limited_product_count(), 0)
+        self.assertIsNone(full._get_limited_product_count())
+        self.assertGreater(limited._get_limited_product_count(), 0)

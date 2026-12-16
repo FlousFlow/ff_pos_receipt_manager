@@ -7,6 +7,28 @@ from odoo.exceptions import ValidationError
 class PosConfig(models.Model):
     _inherit = "pos.config"
 
+    ff_full_pos_catalog = fields.Boolean(
+        string="Load full POS catalog",
+        help="Include all eligible products at startup. Large catalogs require more device storage and memory.",
+    )
+
+    def _get_limited_product_count(self):
+        # Odoo passes this parameter to PostgreSQL LIMIT. NULL removes only
+        # the count limit, preserving the POS domain and access rules.
+        return None if self.ff_full_pos_catalog else super()._get_limited_product_count()
+
+    def ff_catalog_snapshot(self):
+        self.ensure_one()
+        self.check_access("read")
+        if not self.env.user.has_group("point_of_sale.group_pos_user"):
+            return False
+        templates = self.env["product.template"]
+        domain = templates._load_pos_data_domain({"pos.config": self})
+        products = self.env["product.product"].search([
+            ("product_tmpl_id", "in", templates.search(domain).ids),
+        ])
+        return [(product.id, product.barcode) for product in products]
+
     ff_receipt_manager_enabled = fields.Boolean(
         string="Enable Receipt Manager", default=True,
         help="Apply the configured receipt layout to POS receipt output.",

@@ -6,7 +6,9 @@ export function getPaidSyncStatus(pos) {
         return { kind: "unknown", count: null };
     }
     const pending = orders.filter(order => order.isUnsyncedPaid && order.state !== "cancel");
-    const count = new Set(pending.map(order => order.uuid)).size;
+    const uuids = new Set(pending.map(order => order.uuid));
+    for (const uuid of pos.data.localUnsyncedPaidOrderUuids?.() || []) uuids.add(uuid);
+    const count = uuids.size;
     if (network.offline) {
         return { kind: "offline", count };
     }
