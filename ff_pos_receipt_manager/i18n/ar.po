@@ -288,3 +288,109 @@ msgstr "افتح نقطة البيع من تطبيق FlousFlow Print للطبا�
 #: code:addons/ff_pos_receipt_manager/static/src/js/raw_api_printer.js:0
 msgid "Open POS in FlousFlow Print"
 msgstr "فتح نقطة البيع في FlousFlow Print"
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+#: code:addons/ff_pos_receipt_manager/static/src/js/raw_api_printer.js:0
+msgid "The printer API URL must point to the local FlousFlow app."
+msgstr "يجب أن يشير عنوان واجهة الطباعة إلى تطبيق FlousFlow المحلي."
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+#: code:addons/ff_pos_receipt_manager/static/src/js/raw_api_printer.js:0
+msgid "Copy the printer token from FlousFlow settings into the POS configuration first."
+msgstr "انسخ رمز الطباعة من إعدادات FlousFlow إلى إعدادات نقطة البيع أولاً."
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+#: code:addons/ff_pos_receipt_manager/static/src/js/raw_api_printer.js:0
+msgid "Print outcome unknown. Check the printer before requesting another copy."
+msgstr "نتيجة الطباعة غير مؤكدة. تحقق من الطابعة قبل طلب نسخة أخرى."
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+#: code:addons/ff_pos_receipt_manager/static/src/js/raw_api_printer.js:0
+msgid "Receipt sent to printer, but the print count could not be updated. Do not reprint unless needed."
+msgstr "تم إرسال الإيصال للطابعة، لكن تعذر تحديث عدد مرات الطباعة. لا تعد الطباعة إلا عند الحاجة."
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+#: code:addons/ff_pos_receipt_manager/static/src/js/navbar_sync_status_patch.js:0
+msgid "Checking paid order status"
+msgstr "جاري التحقق من حالة الطلبات المدفوعة"
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+#: code:addons/ff_pos_receipt_manager/static/src/js/navbar_sync_status_patch.js:0
+msgid "Offline: paid orders awaiting synchronization"
+msgstr "غير متصل: طلبات مدفوعة بانتظار المزامنة"
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+#: code:addons/ff_pos_receipt_manager/static/src/js/navbar_sync_status_patch.js:0
+msgid "Synchronizing POS orders"
+msgstr "جاري مزامنة طلبات نقطة البيع"
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+#: code:addons/ff_pos_receipt_manager/static/src/js/navbar_sync_status_patch.js:0
+msgid "Paid orders awaiting synchronization"
+msgstr "طلبات مدفوعة بانتظار المزامنة"
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+#: code:addons/ff_pos_receipt_manager/static/src/js/navbar_sync_status_patch.js:0
+msgid "No pending paid orders in this register"
+msgstr "لا توجد طلبات مدفوعة معلقة في هذا المنفذ"
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+#: code:addons/ff_pos_receipt_manager/static/src/js/offline_pos.js:0
+msgid "Product unavailable locally. Reconnect to verify the barcode."
+msgstr "الصنف غير متاح على الجهاز. أعد الاتصال للتحقق من الباركود."
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+#: code:addons/ff_pos_receipt_manager/static/src/js/offline_pos.js:0
+msgid "Server unavailable"
+msgstr "تعذر الاتصال بالسيرفر"
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+#: code:addons/ff_pos_receipt_manager/static/src/js/offline_pos.js:0
+msgid "Network offline"
+msgstr "الشبكة غير متصلة"
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+#: code:addons/ff_pos_receipt_manager/static/src/js/offline_pos.js:0
+msgid "Checking server"
+msgstr "جارٍ التحقق من السيرفر"
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+#: code:addons/ff_pos_receipt_manager/static/src/xml/navbar_sync_status.xml:0
+msgid "Catalog unverified"
+msgstr "لم يتم التحقق من الأصناف"
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+#: code:addons/ff_pos_receipt_manager/static/src/xml/navbar_sync_status.xml:0
+msgid "Product barcodes verified at last check"
+msgstr "تم التحقق من باركودات الأصناف في آخر فحص"
+
+#. module: ff_pos_receipt_manager
+#: model:ir.model.fields,field_description:ff_pos_receipt_manager.field_pos_config__ff_full_pos_catalog
+#: model_terms:ir.ui.view,arch_db:ff_pos_receipt_manager.pos_config_view_form_receipt_manager
+msgid "Load full POS catalog"
+msgstr "تحميل كل أصناف نقطة البيع"
+
+#. module: ff_pos_receipt_manager
+#: model_terms:ir.ui.view,arch_db:ff_pos_receipt_manager.pos_config_view_form_receipt_manager
+msgid "Load all eligible products for offline use. Check device capacity first."
+msgstr "تحميل كل الأصناف المتاحة للبيع دون اتصال. تحقق من سعة الجهاز أولًا."
+
+#. module: ff_pos_receipt_manager
+#: model:ir.model.fields,help:ff_pos_receipt_manager.field_pos_config__ff_full_pos_catalog
+msgid "Include all eligible products at startup. Large catalogs require more device storage and memory."
+msgstr "تحميل كل الأصناف المتاحة عند البدء. الأصناف الكثيرة تتطلب مساحة وذاكرة أكبر على الجهاز."

@@ -7,6 +7,9 @@
         <field name="arch" type="xml">
             <xpath expr="//notebook/page[@name='configuration']" position="inside">
                 <div class="row mt16 o_settings_container" groups="point_of_sale.group_pos_manager">
+                    <setting string="Load full POS catalog" help="Load all eligible products for offline use. Check device capacity first.">
+                        <field name="ff_full_pos_catalog"/>
+                    </setting>
                     <setting string="Flous Flow — Receipt Printing"
                              help="Browser printing depends on printer and operating-system settings. Paper-size selection cannot be guaranteed by this addon.">
                         <field name="ff_receipt_manager_enabled"/>

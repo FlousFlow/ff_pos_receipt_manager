@@ -287,3 +287,109 @@ msgstr ""
 #: code:addons/ff_pos_receipt_manager/static/src/js/raw_api_printer.js:0
 msgid "Open POS in FlousFlow Print"
 msgstr ""
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+#: code:addons/ff_pos_receipt_manager/static/src/js/raw_api_printer.js:0
+msgid "The printer API URL must point to the local FlousFlow app."
+msgstr ""
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+#: code:addons/ff_pos_receipt_manager/static/src/js/raw_api_printer.js:0
+msgid "Copy the printer token from FlousFlow settings into the POS configuration first."
+msgstr ""
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+#: code:addons/ff_pos_receipt_manager/static/src/js/raw_api_printer.js:0
+msgid "Print outcome unknown. Check the printer before requesting another copy."
+msgstr ""
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+#: code:addons/ff_pos_receipt_manager/static/src/js/raw_api_printer.js:0
+msgid "Receipt sent to printer, but the print count could not be updated. Do not reprint unless needed."
+msgstr ""
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+#: code:addons/ff_pos_receipt_manager/static/src/js/navbar_sync_status_patch.js:0
+msgid "Checking paid order status"
+msgstr ""
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+#: code:addons/ff_pos_receipt_manager/static/src/js/navbar_sync_status_patch.js:0
+msgid "Offline: paid orders awaiting synchronization"
+msgstr ""
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+#: code:addons/ff_pos_receipt_manager/static/src/js/navbar_sync_status_patch.js:0
+msgid "Synchronizing POS orders"
+msgstr ""
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+#: code:addons/ff_pos_receipt_manager/static/src/js/navbar_sync_status_patch.js:0
+msgid "Paid orders awaiting synchronization"
+msgstr ""
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+#: code:addons/ff_pos_receipt_manager/static/src/js/navbar_sync_status_patch.js:0
+msgid "No pending paid orders in this register"
+msgstr ""
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+#: code:addons/ff_pos_receipt_manager/static/src/js/offline_pos.js:0
+msgid "Product unavailable locally. Reconnect to verify the barcode."
+msgstr ""
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+#: code:addons/ff_pos_receipt_manager/static/src/js/offline_pos.js:0
+msgid "Server unavailable"
+msgstr ""
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+#: code:addons/ff_pos_receipt_manager/static/src/js/offline_pos.js:0
+msgid "Network offline"
+msgstr ""
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+#: code:addons/ff_pos_receipt_manager/static/src/js/offline_pos.js:0
+msgid "Checking server"
+msgstr ""
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+#: code:addons/ff_pos_receipt_manager/static/src/xml/navbar_sync_status.xml:0
+msgid "Catalog unverified"
+msgstr ""
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+#: code:addons/ff_pos_receipt_manager/static/src/xml/navbar_sync_status.xml:0
+msgid "Product barcodes verified at last check"
+msgstr ""
+
+#. module: ff_pos_receipt_manager
+#: model:ir.model.fields,field_description:ff_pos_receipt_manager.field_pos_config__ff_full_pos_catalog
+#: model_terms:ir.ui.view,arch_db:ff_pos_receipt_manager.pos_config_view_form_receipt_manager
+msgid "Load full POS catalog"
+msgstr ""
+
+#. module: ff_pos_receipt_manager
+#: model_terms:ir.ui.view,arch_db:ff_pos_receipt_manager.pos_config_view_form_receipt_manager
+msgid "Load all eligible products for offline use. Check device capacity first."
+msgstr ""
+
+#. module: ff_pos_receipt_manager
+#: model:ir.model.fields,help:ff_pos_receipt_manager.field_pos_config__ff_full_pos_catalog
+msgid "Include all eligible products at startup. Large catalogs require more device storage and memory."
+msgstr ""
