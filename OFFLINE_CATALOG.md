@@ -11,3 +11,13 @@ The addon checks authenticated /pos/ping while visible. Native navigation consul
 ## Engineering log 2026-12-17
 
 20.0.1.3.18 on local Odoo 20.0 (17ff827a). Fixed cold restart when PosDataPlugin receives no server delta by restoring cached templates only for the matching register and session. The original offline restart showed an ir.ui.view alert. A repeat recovered both UUIDs without the alert and added a third sale offline. Final revision also passed 12 cash sales over three radio and transport outages, including three rejected unknown scans. Verified payment amounts, line counts, quantity, product and UUIDs against PostgreSQL. Register-specific limit and company filter tested with small fixtures. No hardware, card, large-catalog or production rollout verification.
+
+## 20.0.1.3.19 barcode diagnostics
+
+Structured console traces report parser suffix, action start/return/warning/error,
+lookup correlation ID, character length, local hit/miss, offline blocking,
+remote start/timeout/connection loss, found/not found and elapsed milliseconds.
+An action returning normally is not proof that a product was added or a sale paid.
+Catalog verification logs only its outcome. Raw barcode/GS1 data, product names,
+customer data and order content are deliberately excluded. No change to stock,
+payment, parser or lookup behavior. Android 1.0.158 reads the allowlisted events.

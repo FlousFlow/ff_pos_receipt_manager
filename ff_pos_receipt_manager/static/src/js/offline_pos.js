@@ -29,6 +29,19 @@ patch(PosDataPlugin.prototype, {
 const health = proxy({ server: null, catalog: false });
 let checkedAt = 0;
 
+// Bounded operational diagnostics. Never emit barcode digits, GS1 payloads,
+// partner data, product names, exception messages or order contents.
+let lookupSequence = 0;
+function barcodeTrace(stage, id, length, result, elapsed) {
+    try {
+        console.info("[FF_BARCODE_TRACE] " + [stage, id, Math.min(4096, length),
+            result, Math.min(600000, Math.max(0, elapsed))].join("|"));
+    } catch {}
+}
+function codeLength(code) {
+    return typeof code?.base_code === "string" ? code.base_code.length : 0;
+}
+
 // Preserve longer site-specific delays. Terminated HID scans still finish immediately.
 if (BarcodePlugin.isMobileChrome) {
     BarcodePlugin.maxTimeBetweenKeysInMs = Math.max(350, BarcodePlugin.maxTimeBetweenKeysInMs);
@@ -36,6 +49,8 @@ if (BarcodePlugin.isMobileChrome) {
         mobileChromeHandler(event) {
             if (event.target === this.barcodeInput && this.barcodeInput.value &&
                 ["Tab", "Enter"].includes(event.key)) {
+                barcodeTrace("parser", 0, this.barcodeInput.value.length,
+                    event.key === "Enter" ? "enter" : "tab", 0);
                 clearTimeout(this.timeout);
                 event.preventDefault();
                 this.checkBarcode(event);
@@ -48,10 +63,15 @@ if (BarcodePlugin.isMobileChrome) {
 
 class CatalogMiss extends Error {}
 
-async function handleScan(screen, scan) {
+async function handleScan(screen, scan, kind, length) {
+    const id = ++lookupSequence, started = Date.now();
+    barcodeTrace("action", id, length, kind, 0);
     try {
-        return await scan();
+        const result = await scan();
+        barcodeTrace("action", id, length, "returned", Date.now() - started);
+        return result;
     } catch (error) {
+        barcodeTrace("action", id, length, error instanceof CatalogMiss ? "warning" : "error", Date.now() - started);
         if (!(error instanceof CatalogMiss)) throw error;
         screen.sound.play("scan-error");
         screen.notification.add(_t("Product unavailable locally. Reconnect to verify the barcode."), {type: "warning"});
@@ -60,10 +80,10 @@ async function handleScan(screen, scan) {
 
 patch(ProductScreen.prototype, {
     _barcodeProductAction(code) {
-        return handleScan(this, () => super._barcodeProductAction(code));
+        return handleScan(this, () => super._barcodeProductAction(code), "product", codeLength(code));
     },
     _barcodeGS1Action(codes) {
-        return handleScan(this, () => super._barcodeGS1Action(codes));
+        return handleScan(this, () => super._barcodeGS1Action(codes), "gs1", 0);
     },
     async _getProductByBarcode(code) {
         const models = this.pos.models;
@@ -71,18 +91,39 @@ patch(ProductScreen.prototype, {
         if (/^0\d+$/.test(code.base_code)) keys.push(String(parseInt(code.base_code, 10)));
         const cached = keys.some(key => models["product.product"].getBy("barcode", key) ||
             models["product.uom"].getBy("barcode", key)?.product_id);
-        if (cached) return super._getProductByBarcode(code);
-        if (this.pos.data.network.offline || health.server === false) throw new CatalogMiss();
+        const id = ++lookupSequence, started = Date.now(), length = codeLength(code);
+        const trace = result => barcodeTrace("lookup", id, length, result, Date.now() - started);
+        if (cached) {
+            trace("local_hit");
+            try {
+                const product = await super._getProductByBarcode(code);
+                trace(product ? "found" : "not_found");
+                return product;
+            } catch (error) {
+                trace(error instanceof ConnectionLostError ? "connection_lost" : "error");
+                throw error;
+            }
+        }
+        trace("local_miss");
+        if (this.pos.data.network.offline || health.server === false) {
+            trace("offline_blocked");
+            throw new CatalogMiss();
+        }
+        trace("remote_start");
         // Race only the read. A late response may populate the catalog, never add a line.
         let timer;
         try {
-            return await Promise.race([
+            const product = await Promise.race([
                 super._getProductByBarcode(code),
                 new Promise((_, reject) => {
                     timer = setTimeout(() => reject(new CatalogMiss()), 2500);
                 }),
             ]);
+            trace(product ? "found" : "not_found");
+            return product;
         } catch (error) {
+            trace(error instanceof CatalogMiss ? "remote_timeout" :
+                error instanceof ConnectionLostError ? "connection_lost" : "error");
             if (error instanceof ConnectionLostError) throw new CatalogMiss();
             throw error;
         } finally {
@@ -109,8 +150,10 @@ async function verifyCatalog(pos, orm) {
     const rows = await pos.data.indexedDB.readAll(["product.product"]);
     const stored = new Map(rows["product.product"].map(row => [row.id, row.barcode || false]));
     const products = pos.models["product.product"];
-    return expected.every(([id, code]) => stored.get(id) === code && products.get(id) &&
+    const verified = expected.every(([id, code]) => stored.get(id) === code && products.get(id) &&
         (!code || products.getBy("barcode", code)?.id === id));
+    barcodeTrace("catalog", 0, 0, verified ? "verified" : "unverified", 0);
+    return verified;
 }
 
 registry.category("services").add("ff_pos_connectivity", {
