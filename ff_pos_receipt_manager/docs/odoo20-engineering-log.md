@@ -25,3 +25,8 @@
 - Change: removed the redundant `X-Print-Request-ID` header from both raw receipt POST paths. The shared trace ID stays in JSON, so the browser preflight only requests headers already allowed by Android. Bumped the module to 20.0.1.3.8.
 - Verification: pending module upgrade and new printer log confirming `POST /print/raw` follows the successful OPTIONS response.
 
+# 2026-12-27 - Cashier pairing ticket signing
+
+- Odoo 20.0.1.3.26 passes the signing secret explicitly after POS register access checks. The default hash helper otherwise reads system parameters with cashier permissions.
+- Only the system parameter lookup uses sudo. Register access and POS group checks remain enforced. Regression coverage exercises a POS user without system parameter access.
+

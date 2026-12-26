@@ -394,3 +394,48 @@ msgstr "تحميل كل الأصناف المتاحة للبيع دون اتصا
 #: model:ir.model.fields,help:ff_pos_receipt_manager.field_pos_config__ff_full_pos_catalog
 msgid "Include all eligible products at startup. Large catalogs require more device storage and memory."
 msgstr "تحميل كل الأصناف المتاحة عند البدء. الأصناف الكثيرة تتطلب مساحة وذاكرة أكبر على الجهاز."
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+msgid "Enter the private token copied from FlousFlow Print."
+msgstr "أدخل الرمز الخاص المنسوخ من تطبيق FlousFlow Print."
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+msgid "Browser storage is unavailable. Printer pairing could not be saved."
+msgstr "تخزين المتصفح غير متاح. تعذر حفظ ربط الطابعة."
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+msgid "Pair this browser with FlousFlow Print to enable automatic printing here."
+msgstr "اربط هذا المتصفح بتطبيق FlousFlow Print لتفعيل الطباعة التلقائية عليه."
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+msgid "Pair this browser"
+msgstr "ربط هذا المتصفح"
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+msgid "Paste the private token copied from FlousFlow Print."
+msgstr "الصق الرمز الخاص المنسوخ من تطبيق FlousFlow Print."
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+msgid "Browser paired. Automatic printing is enabled here."
+msgstr "تم ربط المتصفح وتفعيل الطباعة التلقائية عليه."
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+msgid "Browser paired. Retry the receipt when ready."
+msgstr "تم ربط المتصفح. أعد محاولة طباعة الإيصال عندما تكون جاهزًا."
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+msgid "The browser blocked access to FlousFlow Print. Allow local app access for this site. If access is unavailable, use a supported browser."
+msgstr "المتصفح منع الوصول إلى FlousFlow Print. اسمح بالوصول للتطبيق المحلي لهذا الموقع. لو الإذن غير متاح، استخدم متصفحًا مدعومًا."
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+msgid "Printer pairing is not authorized for this POS."
+msgstr "ربط الطابعة غير مصرح به لنقطة البيع هذه."

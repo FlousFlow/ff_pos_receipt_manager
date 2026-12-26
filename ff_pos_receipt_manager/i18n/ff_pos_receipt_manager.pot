@@ -393,3 +393,48 @@ msgstr ""
 #: model:ir.model.fields,help:ff_pos_receipt_manager.field_pos_config__ff_full_pos_catalog
 msgid "Include all eligible products at startup. Large catalogs require more device storage and memory."
 msgstr ""
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+msgid "Enter the private token copied from FlousFlow Print."
+msgstr ""
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+msgid "Browser storage is unavailable. Printer pairing could not be saved."
+msgstr ""
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+msgid "Pair this browser with FlousFlow Print to enable automatic printing here."
+msgstr ""
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+msgid "Pair this browser"
+msgstr ""
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+msgid "Paste the private token copied from FlousFlow Print."
+msgstr ""
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+msgid "Browser paired. Automatic printing is enabled here."
+msgstr ""
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+msgid "Browser paired. Retry the receipt when ready."
+msgstr ""
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+msgid "The browser blocked access to FlousFlow Print. Allow local app access for this site. If access is unavailable, use a supported browser."
+msgstr ""
+
+#. module: ff_pos_receipt_manager
+#. odoo-javascript
+msgid "Printer pairing is not authorized for this POS."
+msgstr ""
