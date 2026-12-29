@@ -683,7 +683,8 @@ async function structuredReceiptFromData(data, config) {
         const name = printable(line.product_data?.display_name || line.full_product_name || line.name);
         const price = printable(line.price_subtotal_incl);
         const suffix = line.discount ? ` -${printable(line.discount)}%` : "";
-        add(`${qty} x ${name}${suffix}    ${price}`.trim(), "left");
+        add(name, "right");
+        add(`${qty} x ${price}${suffix}`.trim(), "left", "small");
         if (line.customer_note) add(`  ${printable(line.customer_note)}`, "left", "small");
     }
     if (order.general_customer_note) add(`${_t("Note:")} ${order.general_customer_note}`, "left", "small");

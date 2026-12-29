@@ -24,6 +24,19 @@ const payload = { protocol: "ESC_POS", payload_base64: "AQID" };
 const success = { success: true, stage: "bluetooth_write_completed" };
 const response = (body, status = 200) => ({ ok: status >= 200 && status < 300, status, json: async () => body });
 
+test("Arabic product names and numeric prices use separate receipt lines", async () => {
+    const ctx = load();
+    const receipt = await ctx.structuredReceiptFromData({
+        lines: [{ qty: 1, name: "طحينة نصف كيلو", price_subtotal_incl: "95.00 LE" }],
+    }, { ff_receipt_paper_size: 80 });
+    const product = receipt.lines.filter((line) => line.text.includes("طحينة") || line.text.includes("95.00"));
+    assert.equal(product.length, 2);
+    assert.equal(product[0].text, "طحينة نصف كيلو");
+    assert.equal(product[0].align, "right");
+    assert.equal(product[1].text, "1 x 95.00 LE");
+    assert.equal(product[1].align, "left");
+});
+
 test("supports both synchronous old and asynchronous new native bridge", async () => {
     for (const bridge of [
         { printRaw: (request, body) => { assert.equal(request, id); assert.equal(JSON.parse(body).protocol, "ESC_POS"); return JSON.stringify(success); } },
