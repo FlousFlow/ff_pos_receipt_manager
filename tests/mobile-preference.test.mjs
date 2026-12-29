@@ -14,13 +14,15 @@ function context(agent) {
     vm.runInContext(helpers, ctx);
     return ctx;
 }
-test("mobile preference is scoped to the register and can be reset", () => {
+test("Android selects the app route until a register chooses the local connection", () => {
     const ctx = context("Android");
-    ctx.setMobilePrintPreferred({ id: 1 }, true);
     assert.equal(ctx.mobilePrintPreferred({ id: 1 }), true);
-    assert.equal(ctx.mobilePrintPreferred({ id: 2 }), false);
+    assert.equal(ctx.mobilePrintPreferred({ id: 2 }), true);
     ctx.setMobilePrintPreferred({ id: 1 }, false);
     assert.equal(ctx.mobilePrintPreferred({ id: 1 }), false);
+    assert.equal(ctx.mobilePrintPreferred({ id: 2 }), true);
+    ctx.setMobilePrintPreferred({ id: 1 }, true);
+    assert.equal(ctx.mobilePrintPreferred({ id: 1 }), true);
 });
 test("desktop and native bridge keep their existing route", () => {
     const ctx = context("Desktop");
