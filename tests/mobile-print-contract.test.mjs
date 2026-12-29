@@ -11,7 +11,9 @@ const nativeSource = readFileSync(new URL("../ff_pos_receipt_manager/static/src/
 function load({ bridge, fetch } = {}) {
     const context = vm.createContext({
         URL, console: { info() {}, warn() {}, error() {} }, _t: (x) => x,
-        patch(_target, methods) { context.patchedMethods = methods; }, PosTicketPrinterPlugin: class {}, FlousFlowPrint: bridge,
+        patch(_target, methods) { context.patchedMethods = methods; }, PosConfig: class {},
+        PosTicketPrinterPlugin: class {}, FlousFlowPrint: bridge,
+        rpc: async () => ({ success: false }),
         fetch: fetch || (() => { throw new Error("Unexpected browser request"); }),
     });
     vm.runInContext(nativeSource + "\n" + source, context);
@@ -45,7 +47,7 @@ test("browser pairing requires an explicit token and never replaces it with resp
         calls.push([url, options]);
         return response({ ...success, printer_address: "AA:BB:CC:DD:EE:FF", token: "untrusted-returned-token" });
     }});
-    await assert.rejects(ctx.connectRawPrinter({}, id), { status: 401 });
+    await assert.rejects(ctx.connectRawPrinter({}, id), { status: 403 });
     assert.equal(calls.length, 0);
     const config = { ff_raw_api_token: "configured-token" };
     await ctx.postRawPayload(config, payload, id);

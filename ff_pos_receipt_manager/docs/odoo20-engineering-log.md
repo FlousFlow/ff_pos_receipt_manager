@@ -1,5 +1,11 @@
 # Odoo 20 engineering log
 
+## 2026-12-29 - Browser loopback permission recovery
+
+- Start a local health request directly in the explicit access button handler before requesting an Odoo pairing ticket. This preserves the browser's user activation for its permission prompt.
+- Offer manual token entry only for an HTTP 401 response. Network failures can also indicate an unavailable listener or rejected origin, so the browser error alone does not establish the cause.
+- No receipt is resent until the operator selects Retry receipt. Physical output and browser permission prompts require device verification.
+
 ## 2026-11-17 — structured raw receipt payload
 
 - Problem: raw printing rasterized the complete receipt in the browser before sending ESC/POS bytes to Android; long orders produced large Bluetooth payloads.

@@ -182,7 +182,7 @@ function rawApiUrl(config) {
 function localPrinterRequest(url, options = {}) {
     const endpoint = new URL(url);
     if (endpoint.protocol !== "http:" || endpoint.hostname !== "127.0.0.1" ||
-        endpoint.port !== "8765" || !["/pair", "/pair/auto", "/print/raw", "/print/status"].includes(endpoint.pathname) ||
+        endpoint.port !== "8765" || !["/health", "/pair", "/pair/auto", "/print/raw", "/print/status"].includes(endpoint.pathname) ||
         endpoint.username || endpoint.password || endpoint.hash) {
         return Promise.reject(bridgeResponseError({ error: "invalid_request", message: _t("The printer API URL must point to the local FlousFlow app.") }, 400));
     }
@@ -221,6 +221,21 @@ function localPrinterRequest(url, options = {}) {
 
 function browserPairingKey(config) {
     return config?.id ? `flousflow:printer-pairing:v1:${config.id}` : null;
+}
+
+// Call directly from the click handler, before any RPC or awaited operation.
+// The browser may require a user gesture to authorize loopback access.
+function requestLocalPrinterAccess(config) {
+    const healthUrl = rawApiUrl(config).replace(/\/print\/raw(?:\?.*)?$/, "/health");
+    return localPrinterRequest(healthUrl, { mode: "cors", redirect: "error", cache: "no-store" })
+        .then((response) => {
+            if (!response.ok) throw bridgeResponseError({}, response.status);
+            return response.json();
+        }).then((health) => {
+            if (!health.success || health.service !== "FlousFlow Print Lite" && health.service !== "FlousFlow Print") {
+                throw bridgeResponseError({ message: _t("The local print service did not respond correctly.") }, 503);
+            }
+        });
 }
 
 function browserPrinterConfig(config) {
@@ -304,8 +319,6 @@ async function connectRawPrinter(config, requestId, useProvidedToken = false) {
     const apiUrl = rawApiUrl(config);
     const pairUrl = apiUrl.replace(/\/print\/raw(?:\?.*)?$/, "/pair");
     const pairRequestUrl = `${pairUrl}${pairUrl.includes("?") ? "&" : "?"}request_id=${encodeURIComponent(requestId)}`;
-    // Start this fetch directly from the notification button click. Chrome only
-    // shows its Loopback permission prompt for an explicit user gesture.
     console.info("FlousFlow printer trace: pairing request", { requestId });
     const configuredToken = config.ff_raw_api_token;
     if (!configuredToken && !useProvidedToken) {
@@ -431,8 +444,14 @@ function notifyRawApiFailure(notification, config, error, retryAction, requestId
             onClick: async () => {
                 recoveryStarted = true;
                 try {
+                    // Start the local fetch while the click still has user activation.
+                    await requestLocalPrinterAccess(config);
                     const pair = await connectRawPrinter(config, requestId);
                     closeFailureNotice?.();
+                    if (!retryAction) {
+                        notification.add(_t("Browser paired. Automatic printing is enabled here."), { type: "success" });
+                        return;
+                    }
                     closeRetryNotice = notification.add(`${_t("Site access is ready. Tap Retry receipt to print this receipt.")} ${diagnosticStageLabel(pair.stage)} ${diagnosticIdLabel(requestId)}`, {
                         type: "success",
                         sticky: true,
@@ -447,11 +466,14 @@ function notifyRawApiFailure(notification, config, error, retryAction, requestId
                     });
                 } catch (connectionError) {
                     console.error("FlousFlow Loopback permission request failed", connectionError);
-                    const message = connectionError.status === 401
-                        ? _t("Copy the printer token from FlousFlow settings into the POS configuration first.")
-                        : connectionError.status === 409
-                        ? connectionError.message
-                        : _t("Local printer access is still blocked. Allow local network access for this Odoo site in browser settings, then tap Allow printer access again.");
+                    if (connectionError.status === 401 && browserPairingKey(config)) {
+                        closeFailureNotice?.();
+                        offerBrowserPairing(notification, config, requestId, retryAction);
+                        return;
+                    }
+                    const message = connectionError instanceof TypeError
+                        ? _t("Local printer access is still blocked. Allow local network access for this Odoo site in browser settings, then tap Allow printer access again.")
+                        : connectionError.message || directPrintFailureMessage(connectionError);
                     notification.add(message, { type: "danger", sticky: true });
                 }
             },
@@ -675,7 +697,13 @@ patch(PosTicketPrinterPlugin.prototype, {
             const requestId = newPrintRequestId();
             connectRawPrinter(config, requestId).catch((error) => {
                 console.warn("FlousFlow automatic browser pairing unavailable", { requestId, status: error.status });
-                offerBrowserPairing(this.notification, config, requestId);
+                if (error instanceof TypeError) {
+                    notifyRawApiFailure(this.notification, config, error, null, requestId);
+                } else if (error.status === 401) {
+                    offerBrowserPairing(this.notification, config, requestId);
+                } else {
+                    notifyRawApiFailure(this.notification, config, error, null, requestId);
+                }
             });
         }
     },
