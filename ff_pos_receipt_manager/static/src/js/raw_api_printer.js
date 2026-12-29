@@ -421,6 +421,51 @@ function offerBrowserPairing(notification, config, requestId, retryAction) {
 }
 
 function notifyRawApiFailure(notification, config, error, retryAction, requestId) {
+    if (error.beforePrint && error.mobileReceipt && /Android/i.test(globalThis.navigator?.userAgent || "")) {
+        let close;
+        close = notification.add(_t("Local connection failed. You can open FlousFlow Print Lite to print this receipt."), {
+            type: "warning", sticky: true,
+            buttons: [{ name: _t("Prepare mobile printing"), primary: true, onClick: async () => {
+                try {
+                    const job = await rpc("/flousflow/print/mobile-create", {
+                        config_id: config.id, request_id: requestId, receipt: error.mobileReceipt,
+                    });
+                    if (!job?.success || !job.ticket || job.origin !== globalThis.location.origin) {
+                        throw new Error(_t("Mobile print authorization failed."));
+                    }
+                    const link = new URL("flousflowprint://print");
+                    link.searchParams.set("origin", job.origin);
+                    link.searchParams.set("ticket", job.ticket);
+                    close?.();
+                    notification.add(_t("Open FlousFlow Print Lite to confirm printing."), {
+                        type: "info", sticky: true,
+                        buttons: [{ name: _t("Open print app"), primary: true, onClick: () => {
+                            globalThis.location.href = link.toString();
+                            notification.add(_t("After returning from the app, check the print result before retrying."), {
+                                type: "info", sticky: true,
+                                buttons: [{ name: _t("Check print result"), primary: true, onClick: async () => {
+                                    try {
+                                        const status = await rpc("/flousflow/print/mobile-status", { ticket: job.ticket });
+                                        const message = status?.state === "sent"
+                                            ? _t("Bluetooth data was sent. Check the paper before printing again.")
+                                            : status?.state === "ready"
+                                                ? _t("The app has not claimed this print job.")
+                                                : _t("Print outcome is unknown. Check the printer before retrying.");
+                                        notification.add(message, { type: status?.state === "sent" ? "success" : "warning", sticky: true });
+                                    } catch {
+                                        notification.add(_t("Print outcome is unknown. Check the printer before retrying."), { type: "warning" });
+                                    }
+                                } }],
+                            });
+                        } }],
+                    });
+                } catch {
+                    notification.add(_t("Could not prepare mobile printing."), { type: "danger" });
+                }
+            } }],
+        });
+        return;
+    }
     if (error.status === 401 && browserPairingKey(config)) {
         offerBrowserPairing(notification, config, requestId, retryAction);
         return;
@@ -635,7 +680,14 @@ async function postRawPayload(config, payload, requestId) {
     let token = config.ff_raw_api_token;
     let printerAddress = config.ff_raw_printer_address;
     if (!token || !printerAddress) {
-        const pair = await connectRawPrinter(config, requestId);
+        let pair;
+        try {
+            pair = await connectRawPrinter(config, requestId);
+        } catch (error) {
+            // No print POST has been made. It is safe to offer the mobile route.
+            error.beforePrint = true;
+            throw error;
+        }
         token = pair.scoped_token || config.ff_raw_api_token;
         printerAddress = pair.printer_address;
     }
@@ -668,7 +720,13 @@ async function sendStructuredReceiptToRawApi(config, data, requestId) {
         paperWidthMm: receipt.paper_width_mm,
         qr: Boolean(receipt.qr_data_url),
     });
-    const result = await postRawPayload(config, { protocol: "ESC_POS_STRUCTURED", receipt }, requestId);
+    let result;
+    try {
+        result = await postRawPayload(config, { protocol: "ESC_POS_STRUCTURED", receipt }, requestId);
+    } catch (error) {
+        if (error.beforePrint) error.mobileReceipt = receipt;
+        throw error;
+    }
     console.info("FlousFlow structured receipt accepted", result);
     return { successful: true, bytes: result.bytes_sent, elapsedMs: result.elapsed_ms, stage: result.stage };
 }

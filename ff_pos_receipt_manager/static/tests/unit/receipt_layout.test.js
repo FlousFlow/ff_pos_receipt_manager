@@ -26,5 +26,5 @@ test("receipt layout clamps invalid frontend values to safe defaults", () => {
 
 test("native mode does not change the normalized dimensions", () => {
     const style = receiptStyle({ ff_receipt_print_mode: "native" });
-    expect(style).toContain("--ff-receipt-content-width: 76mm");
+    expect(style.includes("--ff-receipt-content-width: 76mm")).toBe(true);
 });

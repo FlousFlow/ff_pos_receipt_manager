@@ -1,6 +1,8 @@
+import hashlib
+import secrets
 from datetime import timedelta
 
-from odoo import http
+from odoo import fields, http
 from odoo.http import request
 from odoo.tools import hash_sign, verify_hash_signed
 
@@ -48,3 +50,93 @@ class PrintPairingController(http.Controller):
                 pass
         return request.make_json_response({"valid": valid}, status=200 if valid else 403,
             headers=[("Cache-Control", "no-store")])
+
+    @http.route("/flousflow/print/mobile-create", type="jsonrpc", auth="user", methods=["POST"])
+    def mobile_create(self, config_id, request_id, receipt):
+        import json
+        import re
+        if not request.env.user.has_group("point_of_sale.group_pos_user"):
+            return {"success": False}
+        try:
+            config = request.env["pos.config"].browse(int(config_id)).exists()
+        except (ValueError, TypeError):
+            return {"success": False}
+        if not config:
+            return {"success": False}
+        config.check_access("read")
+        origin = request.httprequest.host_url.rstrip("/")
+        if (not origin.startswith("https://") or not config.ff_receipt_manager_enabled
+                or config.ff_receipt_print_mode != "raw_api"
+                or not isinstance(request_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{8,64}", request_id)
+                or not isinstance(receipt, dict) or not isinstance(receipt.get("lines"), list)):
+            return {"success": False}
+        content = json.dumps(receipt, ensure_ascii=False)
+        if len(content.encode()) > 1024 * 1024:
+            return {"success": False}
+        token = secrets.token_urlsafe(32)
+        job = request.env["flousflow.print.job"].sudo().create({
+            "token_hash": hashlib.sha256(token.encode()).hexdigest(), "config_id": config.id, "origin": origin,
+            "request_id": request_id, "receipt_json": content,
+            "expires_at": fields.Datetime.now() + timedelta(minutes=2),
+        })
+        return {"success": bool(job), "ticket": token, "origin": origin}
+
+    @http.route("/flousflow/print/mobile-claim", type="http", auth="public", methods=["POST"], csrf=False, save_session=False)
+    def mobile_claim(self, **kwargs):
+        import json
+        job = self._mobile_job()
+        if not job:
+            return request.make_json_response({"success": False}, status=403)
+        # Serialize claims across workers. A claimed job is never issued a second time.
+        job.flush_recordset(["state"])
+        request.env.cr.execute("SELECT id FROM flousflow_print_job WHERE id = %s AND state = 'ready' FOR UPDATE", [job.id])
+        if not request.env.cr.fetchone():
+            return request.make_json_response({"success": False, "stage": "already_claimed"}, status=409)
+        receipt = json.loads(job.receipt_json)
+        job.write({"state": "claimed", "receipt_json": "{}"})
+        return request.make_json_response({"success": True, "request_id": job.request_id,
+            "receipt": receipt}, headers=[("Cache-Control", "no-store")])
+
+    @http.route("/flousflow/print/mobile-result", type="http", auth="public", methods=["POST"], csrf=False, save_session=False)
+    def mobile_result(self, **kwargs):
+        job = self._mobile_job()
+        if not job or job.state not in ("claimed", "sent", "unknown"):
+            return request.make_json_response({"success": False}, status=403)
+        try:
+            import json
+            state = json.loads(request.httprequest.get_data(as_text=True)).get("state")
+        except (ValueError, AttributeError):
+            state = None
+        if state not in ("sent", "unknown"):
+            return request.make_json_response({"success": False}, status=400)
+        job.write({"state": state})
+        return request.make_json_response({"success": True})
+
+    @http.route("/flousflow/print/mobile-status", type="jsonrpc", auth="user", methods=["POST"])
+    def mobile_status(self, ticket):
+        if not request.env.user.has_group("point_of_sale.group_pos_user"):
+            return {"success": False}
+        if not isinstance(ticket, str) or len(ticket) != 43:
+            return {"success": False}
+        job = request.env["flousflow.print.job"].sudo().search([
+            ("token_hash", "=", hashlib.sha256(ticket.encode()).hexdigest()),
+            ("origin", "=", request.httprequest.host_url.rstrip("/")),
+            ("expires_at", ">", fields.Datetime.now()),
+        ], limit=1)
+        if not job:
+            return {"success": False}
+        job.config_id.check_access("read")
+        return {"success": True, "state": job.state}
+
+    def _mobile_job(self):
+        import re
+        from odoo import fields
+        auth = request.httprequest.headers.get("Authorization", "")
+        token = auth[7:] if auth.startswith("Bearer ") else ""
+        if not re.fullmatch(r"[A-Za-z0-9_-]{43}", token):
+            return False
+        return request.env["flousflow.print.job"].sudo().search([
+            ("token_hash", "=", hashlib.sha256(token.encode()).hexdigest()),
+            ("origin", "=", request.httprequest.host_url.rstrip("/")),
+            ("expires_at", ">", fields.Datetime.now()),
+        ], limit=1)
