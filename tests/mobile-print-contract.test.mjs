@@ -37,31 +37,27 @@ function blackCanvas(width, height) {
     } };
 }
 
-test("mobile Odoo receipt uses a bounded raster of the rendered canvas", async () => {
+test("mobile Odoo receipt sends structured ESC/POS lines with separate logo and QR", async () => {
     const ctx = load();
     ctx.navigator = { userAgent: "Android" };
-    ctx.document = { createElement: () => blackCanvas(1, 1) };
-    ctx.btoa = (binary) => Buffer.from(binary, "binary").toString("base64");
     const config = { id: 1, ff_receipt_paper_size: 58 };
-    await assert.rejects(ctx.sendReceiptToRawApi(config, {}, async () => blackCanvas(256, 50), id), (error) => {
+    const logo = "data:image/png;base64,AQID";
+    const data = {
+        image: { logo },
+        order: { uuid: "order-123" },
+        conditions: { display_qr_code: true },
+        extra_data: { self_invoicing_url: "https://example.com/pos/ticket" },
+        lines: [{ qty: 1, name: "طحينة نصف كيلو", price_subtotal_incl: "95.00 LE" }],
+    };
+    let rendered = false;
+    await assert.rejects(ctx.sendReceiptToRawApi(config, data, async () => { rendered = true; }, id), (error) => {
         const receipt = error.mobileReceipt;
-        assert.ok(receipt.image_payload_base64);
-        const bytes = Buffer.from(receipt.image_payload_base64, "base64");
-        let position = 5;
-        let strips = 0;
-        let totalRows = 0;
-        while (bytes[position] === 0x1d) {
-            const widthBytes = bytes[position + 4] + 256 * bytes[position + 5];
-            const rows = bytes[position + 6] + 256 * bytes[position + 7];
-            assert.ok(rows > 0 && rows <= 24);
-            position += 8 + widthBytes * rows;
-            strips++;
-            totalRows += rows;
-        }
-        assert.equal(strips, 4);
-        assert.equal(totalRows, 75);
-        assert.equal(bytes[position], 0x1b);
-        assert.equal(bytes[position + 1], 0x64);
+        assert.equal(error.mobilePreferred, true);
+        assert.equal(receipt.logo_data_uri, logo);
+        assert.match(receipt.qr_value, /order_uuid=order-123/);
+        assert.ok(receipt.lines.some((line) => line.text === "طحينة نصف كيلو"));
+        assert.equal(receipt.image_payload_base64, undefined);
+        assert.equal(rendered, false);
         return true;
     });
 });
