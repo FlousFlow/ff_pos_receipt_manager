@@ -54,7 +54,7 @@ test("mobile Odoo receipt sends structured ESC/POS lines with separate logo and 
         const receipt = error.mobileReceipt;
         assert.equal(error.mobilePreferred, true);
         assert.equal(receipt.logo_data_uri, logo);
-        assert.match(receipt.qr_value, /order_uuid=order-123/);
+        assert.equal(receipt.qr_value, "");
         assert.ok(receipt.lines.some((line) => line.text === "طحينة نصف كيلو"));
         assert.equal(receipt.image_payload_base64, undefined);
         assert.equal(rendered, false);

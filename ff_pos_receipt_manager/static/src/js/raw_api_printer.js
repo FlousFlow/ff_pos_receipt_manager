@@ -718,9 +718,6 @@ async function structuredReceiptFromData(data, config) {
         if (order.ticket_code) add(`${_t("Code:")} ${printable(order.ticket_code)}`, "left", "small");
     }
     add(receiptConfig.receipt_footer, "center", "small");
-    const qrValue = config.ff_receipt_show_qr !== false && data.conditions?.display_qr_code && order.uuid && extra.self_invoicing_url
-        ? `${extra.self_invoicing_url}?order_uuid=${encodeURIComponent(order.uuid)}`
-        : "";
     return {
         paper_width_mm: Number(config.ff_receipt_paper_size) || 80,
         font_profile: config.ff_receipt_font_profile || "normal",
@@ -736,7 +733,7 @@ async function structuredReceiptFromData(data, config) {
         },
         table_labels: { name: _t("Product"), quantity: _t("Qty"), unit_price: _t("Price"), total: _t("Amount") },
         logo_data_uri: logoDataUri,
-        qr_value: qrValue,
+        qr_value: "",
         feed_lines: 3,
     };
 }

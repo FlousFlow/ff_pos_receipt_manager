@@ -66,7 +66,7 @@ class PosConfig(models.Model):
     )
     ff_receipt_table_borders = fields.Boolean(string="Show table borders", default=True)
     ff_receipt_show_logo = fields.Boolean(string="Show receipt logo", default=True)
-    ff_receipt_show_qr = fields.Boolean(string="Show receipt QR", default=True)
+    ff_receipt_show_qr = fields.Boolean(string="Show receipt QR", default=False)
     ff_receipt_table_direction = fields.Selection(
         [("rtl", "Product on right"), ("ltr", "Product on left")], default="rtl", required=True,
         string="Table direction",

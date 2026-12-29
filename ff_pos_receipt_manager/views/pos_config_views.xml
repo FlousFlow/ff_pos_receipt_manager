@@ -58,7 +58,6 @@
                             </div>
                             <group string="Receipt table layout">
                                 <field name="ff_receipt_show_logo"/>
-                                <field name="ff_receipt_show_qr"/>
                                 <field name="ff_receipt_table_borders"/>
                                 <field name="ff_receipt_table_direction"/>
                                 <field name="ff_receipt_name_width"/>

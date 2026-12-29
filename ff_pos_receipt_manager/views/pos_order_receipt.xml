@@ -4,5 +4,8 @@
         <xpath expr="//html[@id='pos-receipt']" position="attributes">
             <attribute name="class">ff-pos-receipt</attribute>
         </xpath>
+        <xpath expr="//img[hasclass('invoice-qr-code')]/.." position="attributes">
+            <attribute name="t-if">False</attribute>
+        </xpath>
     </template>
 </odoo>
