@@ -6,6 +6,8 @@ import { PosConfig } from "@point_of_sale/app/models/pos_config";
 import { rpc } from "@web/core/network/rpc";
 
 const browserPairingState = { revision: 0 };
+let closeMobileNotice;
+let closeMobileResult;
 
 function trimCanvas(canvas) {
     const context = canvas.getContext("2d", { willReadFrequently: true });
@@ -448,6 +450,8 @@ function offerBrowserPairing(notification, config, requestId, retryAction) {
 function notifyRawApiFailure(notification, config, error, retryAction, requestId) {
     if (error.beforePrint && error.mobileReceipt && /Android/i.test(globalThis.navigator?.userAgent || "")) {
         const prepare = async () => {
+            closeMobileNotice?.();
+            closeMobileResult?.();
             try {
                 const job = await rpc("/flousflow/print/mobile-create", {
                     config_id: config.id, request_id: requestId, receipt: error.mobileReceipt,
@@ -459,13 +463,16 @@ function notifyRawApiFailure(notification, config, error, retryAction, requestId
                 const link = new URL("flousflowprint://print");
                 link.searchParams.set("origin", job.origin);
                 link.searchParams.set("ticket", job.ticket);
-                notification.add(_t("Open FlousFlow Print Lite to print this receipt."), {
+                closeMobileNotice = notification.add(_t("Open FlousFlow Print Lite to print this receipt."), {
                     type: "info", sticky: true,
                     buttons: [{ name: _t("Open print app"), primary: true, onClick: () => {
+                        closeMobileNotice?.();
                         globalThis.location.href = link.toString();
-                        notification.add(_t("After returning from the app, check the print result before retrying."), {
+                        closeMobileResult?.();
+                        closeMobileResult = notification.add(_t("After returning from the app, check the print result before retrying."), {
                             type: "info", sticky: true,
                             buttons: [{ name: _t("Check print result"), primary: true, onClick: async () => {
+                                closeMobileResult?.();
                                 try {
                                     const status = await rpc("/flousflow/print/mobile-status", { ticket: job.ticket });
                                     const message = status?.state === "sent"
@@ -791,6 +798,11 @@ async function sendReceiptToRawApi(config, data, getCanvas, requestId) {
 patch(PosTicketPrinterPlugin.prototype, {
     init() {
         super.init(...arguments);
+        // Android can print through the explicit app link. Do not probe the
+        // loopback service at startup and show permission errors before a print.
+        if (/Android/i.test(globalThis.navigator?.userAgent || "") && !globalThis.FlousFlowPrint?.printRaw) {
+            return;
+        }
         const config = this.config;
         if (!globalThis.FlousFlowPrint?.printRaw && config?.ff_receipt_manager_enabled &&
             config.ff_receipt_print_mode === "raw_api" && !mobilePrintPreferred(config) && !browserAutoPrintEnabled(config) &&
