@@ -24,6 +24,48 @@ const payload = { protocol: "ESC_POS", payload_base64: "AQID" };
 const success = { success: true, stage: "bluetooth_write_completed" };
 const response = (body, status = 200) => ({ ok: status >= 200 && status < 300, status, json: async () => body });
 
+function blackCanvas(width, height) {
+    return { width, height, getContext() {
+        return {
+            fillRect() {}, drawImage() {},
+            getImageData: () => {
+                const data = new Uint8ClampedArray(this.width * this.height * 4);
+                for (let i = 3; i < data.length; i += 4) data[i] = 255;
+                return { data };
+            },
+        };
+    } };
+}
+
+test("mobile Odoo receipt uses a bounded raster of the rendered canvas", async () => {
+    const ctx = load();
+    ctx.navigator = { userAgent: "Android" };
+    ctx.document = { createElement: () => blackCanvas(1, 1) };
+    ctx.btoa = (binary) => Buffer.from(binary, "binary").toString("base64");
+    const config = { id: 1, ff_receipt_paper_size: 58 };
+    await assert.rejects(ctx.sendReceiptToRawApi(config, {}, async () => blackCanvas(256, 50), id), (error) => {
+        const receipt = error.mobileReceipt;
+        assert.ok(receipt.image_payload_base64);
+        const bytes = Buffer.from(receipt.image_payload_base64, "base64");
+        let position = 5;
+        let strips = 0;
+        let totalRows = 0;
+        while (bytes[position] === 0x1d) {
+            const widthBytes = bytes[position + 4] + 256 * bytes[position + 5];
+            const rows = bytes[position + 6] + 256 * bytes[position + 7];
+            assert.ok(rows > 0 && rows <= 24);
+            position += 8 + widthBytes * rows;
+            strips++;
+            totalRows += rows;
+        }
+        assert.equal(strips, 4);
+        assert.equal(totalRows, 75);
+        assert.equal(bytes[position], 0x1b);
+        assert.equal(bytes[position + 1], 0x64);
+        return true;
+    });
+});
+
 test("Arabic product names and numeric prices use separate receipt lines", async () => {
     const ctx = load();
     const receipt = await ctx.structuredReceiptFromData({

@@ -64,11 +64,14 @@ class TestMobilePrint(TransactionCase):
             self.assertTrue(registered["success"])
             headers["Authorization"] = "Bearer " + registered["token"]
             self.assertFalse(json.loads(controller.mobile_next().data)["pending"])
-            second = controller.mobile_create(config.id, "test-request-second", {"lines": [{"text": "Second"}]})
+            second = controller.mobile_create(config.id, "test-request-second", {
+                "lines": [{"text": "Second"}], "image_payload_base64": "rendered-image-test",
+            })
             self.assertTrue(second["automatic"])
             next_job = json.loads(controller.mobile_next().data)
             self.assertIn("receipt", next_job, next_job)
             self.assertEqual(next_job["receipt"]["lines"][0]["text"], "Second")
+            self.assertEqual(next_job["receipt"]["image_payload_base64"], "rendered-image-test")
             self.assertFalse(json.loads(controller.mobile_next().data)["pending"])
             httprequest.body = json.dumps({"job_id": next_job["job_id"], "state": "sent"})
             self.assertTrue(json.loads(controller.mobile_device_result().data)["success"])

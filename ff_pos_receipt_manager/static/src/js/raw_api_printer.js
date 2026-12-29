@@ -97,13 +97,17 @@ function canvasToEscPos(canvas, widthDots) {
         }
     };
     const appendRaster = (startRow, rowCount) => {
-        if (!rowCount) return;
-        const header = new Uint8Array([
-            0x1d, 0x76, 0x30, 0x00,
-            widthBytes & 0xff, (widthBytes >> 8) & 0xff,
-            rowCount & 0xff, (rowCount >> 8) & 0xff,
-        ]);
-        chunks.push(header, raster.subarray(startRow * widthBytes, (startRow + rowCount) * widthBytes));
+        while (rowCount > 0) {
+            const rows = Math.min(24, rowCount);
+            const header = new Uint8Array([
+                0x1d, 0x76, 0x30, 0x00,
+                widthBytes & 0xff, (widthBytes >> 8) & 0xff,
+                rows, 0,
+            ]);
+            chunks.push(header, raster.subarray(startRow * widthBytes, (startRow + rows) * widthBytes));
+            startRow += rows;
+            rowCount -= rows;
+        }
     };
 
     let row = 0;
@@ -812,6 +816,23 @@ async function sendStructuredReceiptToRawApi(config, data, requestId) {
 }
 
 async function sendReceiptToRawApi(config, data, getCanvas, requestId) {
+    if (mobilePrintPreferred(config) && getCanvas) {
+        const receipt = await structuredReceiptFromData(data, config);
+        const canvas = await getCanvas();
+        const widthDots = Number(config.ff_receipt_paper_size) === 58 ? 384 : 576;
+        const { payload } = canvasToEscPos(canvas, widthDots);
+        const encoded = base64(payload);
+        if (encoded.length + JSON.stringify(receipt).length < 900_000) {
+            receipt.image_payload_base64 = encoded;
+        } else {
+            console.warn("FlousFlow rendered receipt exceeds the mobile job limit; using structured receipt");
+        }
+        const error = new Error("Mobile print route selected");
+        error.beforePrint = true;
+        error.mobilePreferred = true;
+        error.mobileReceipt = receipt;
+        throw error;
+    }
     try {
         return await sendStructuredReceiptToRawApi(config, data, requestId);
     } catch (error) {
