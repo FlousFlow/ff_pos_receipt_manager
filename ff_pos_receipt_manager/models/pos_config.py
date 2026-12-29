@@ -64,6 +64,23 @@ class PosConfig(models.Model):
         [("small", "Small"), ("normal", "Normal"), ("large", "Large")],
         string="Font Profile", default="normal", required=True,
     )
+    ff_receipt_table_borders = fields.Boolean(string="Show table borders", default=True)
+    ff_receipt_show_logo = fields.Boolean(string="Show receipt logo", default=True)
+    ff_receipt_show_qr = fields.Boolean(string="Show receipt QR", default=True)
+    ff_receipt_table_direction = fields.Selection(
+        [("rtl", "Product on right"), ("ltr", "Product on left")], default="rtl", required=True,
+        string="Table direction",
+    )
+    ff_receipt_name_width = fields.Integer(string="Product column %", default=49, required=True)
+    ff_receipt_qty_width = fields.Integer(string="Quantity column %", default=13, required=True)
+    ff_receipt_price_width = fields.Integer(string="Price column %", default=19, required=True)
+
+    @api.constrains("ff_receipt_name_width", "ff_receipt_qty_width", "ff_receipt_price_width")
+    def _check_receipt_columns(self):
+        for config in self:
+            widths = (config.ff_receipt_name_width, config.ff_receipt_qty_width, config.ff_receipt_price_width)
+            if min(widths) < 10 or sum(widths) > 90:
+                raise ValidationError(_("Each column must be at least 10%% and their sum at most 90%%. The remaining width is used for the total."))
     ff_receipt_printable_width_mm = fields.Float(
         string="Printer Printable Width (mm)", digits=(16, 2),
         help="Optional usable printhead width. Leave empty to use paper width minus margins.",

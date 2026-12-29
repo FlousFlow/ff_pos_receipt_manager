@@ -56,6 +56,15 @@
                                 <label class="col-lg-5 o_light_label" for="ff_receipt_printable_width_mm">Printer Printable Width</label>
                                 <div class="col-lg-7"><field name="ff_receipt_printable_width_mm"/></div>
                             </div>
+                            <group string="Receipt table layout">
+                                <field name="ff_receipt_show_logo"/>
+                                <field name="ff_receipt_show_qr"/>
+                                <field name="ff_receipt_table_borders"/>
+                                <field name="ff_receipt_table_direction"/>
+                                <field name="ff_receipt_name_width"/>
+                                <field name="ff_receipt_qty_width"/>
+                                <field name="ff_receipt_price_width"/>
+                            </group>
                         </div>
                     </setting>
                 </div>

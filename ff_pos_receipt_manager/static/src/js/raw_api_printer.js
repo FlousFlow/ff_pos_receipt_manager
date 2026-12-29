@@ -667,7 +667,7 @@ async function structuredReceiptFromData(data, config) {
     const extra = data.extra_data || {};
     const prices = extra.prices || {};
     const logoUrl = data.image?.logo;
-    const logoDataUri = typeof logoUrl === "string" && logoUrl.startsWith("data:image/")
+    const logoDataUri = config.ff_receipt_show_logo !== false && typeof logoUrl === "string" && logoUrl.startsWith("data:image/")
         ? logoUrl
         : "";
     add(company.name, "center", "large", true);
@@ -718,7 +718,7 @@ async function structuredReceiptFromData(data, config) {
         if (order.ticket_code) add(`${_t("Code:")} ${printable(order.ticket_code)}`, "left", "small");
     }
     add(receiptConfig.receipt_footer, "center", "small");
-    const qrValue = data.conditions?.display_qr_code && order.uuid && extra.self_invoicing_url
+    const qrValue = config.ff_receipt_show_qr !== false && data.conditions?.display_qr_code && order.uuid && extra.self_invoicing_url
         ? `${extra.self_invoicing_url}?order_uuid=${encodeURIComponent(order.uuid)}`
         : "";
     return {
@@ -726,6 +726,14 @@ async function structuredReceiptFromData(data, config) {
         font_profile: config.ff_receipt_font_profile || "normal",
         lines,
         items,
+        table_layout: {
+            name: config.ff_receipt_name_width ?? 49,
+            quantity: config.ff_receipt_qty_width ?? 13,
+            unit_price: config.ff_receipt_price_width ?? 19,
+            borders: config.ff_receipt_table_borders !== false,
+            direction: config.ff_receipt_table_direction || "rtl",
+            font: config.ff_receipt_font_profile || "normal",
+        },
         table_labels: { name: _t("Product"), quantity: _t("Qty"), unit_price: _t("Price"), total: _t("Amount") },
         logo_data_uri: logoDataUri,
         qr_value: qrValue,
