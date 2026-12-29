@@ -462,6 +462,29 @@ function notifyRawApiFailure(notification, config, error, retryAction, requestId
                 const link = new URL("flousflowprint://print");
                 link.searchParams.set("origin", job.origin);
                 link.searchParams.set("ticket", job.ticket);
+                if (job.automatic) {
+                    closeMobileNotice = notification.add(_t("Receipt queued for automatic printing."), { type: "info" });
+                    for (let attempt = 0; attempt < 10; attempt++) {
+                        await new Promise((resolve) => setTimeout(resolve, 2000));
+                        const status = await rpc("/flousflow/print/mobile-status", { ticket: job.ticket }).catch(() => null);
+                        if (status?.state === "sent" || status?.state === "unknown") {
+                            closeMobileNotice?.();
+                            notification.add(status.state === "sent"
+                                ? _t("Bluetooth data was sent. Check the paper before printing again.")
+                                : _t("Print outcome is unknown. Check the printer before retrying."),
+                            { type: status.state === "sent" ? "success" : "warning" });
+                            return;
+                        }
+                        if (status?.state === "claimed") continue;
+                    }
+                    const status = await rpc("/flousflow/print/mobile-status", { ticket: job.ticket }).catch(() => null);
+                    if (status?.state === "claimed") {
+                        closeMobileNotice?.();
+                        notification.add(_t("The app received this receipt. Check the printer before retrying."), { type: "warning", sticky: true });
+                        return;
+                    }
+                    closeMobileNotice?.();
+                }
                 closeMobileNotice = notification.add(_t("Open FlousFlow Print Lite to print this receipt."), {
                     type: "info", sticky: true,
                     buttons: [{ name: _t("Open print app"), primary: true, onClick: () => {

@@ -40,3 +40,38 @@ class TestMobilePrint(TransactionCase):
             self.assertEqual(record.receipt_json, "{}")
             self.assertFalse(json.loads(controller.mobile_claim().data)["success"])
             self.assertEqual(controller.mobile_status(ticket)["state"], "claimed")
+
+    def test_registered_device_receives_each_job_once(self):
+        cashier = new_test_user(self.env, login="ff_mobile_auto_cashier",
+                                groups="base.group_user,point_of_sale.group_pos_user")
+        config = self.env["pos.config"].create({
+            "name": "Automatic register", "ff_receipt_manager_enabled": True,
+            "ff_receipt_print_mode": "raw_api",
+        })
+        response = lambda data, **kwargs: Response(json.dumps(data), status=kwargs.get("status", 200), mimetype="application/json")
+        headers = {}
+        httprequest = SimpleNamespace(host_url="https://pos.example.com/", headers=headers,
+                                       get_data=lambda **kwargs: httprequest.body)
+        fake = SimpleNamespace(env=self.env(user=cashier.id), httprequest=httprequest,
+                               make_json_response=response)
+        controller = print_pairing.PrintPairingController()
+        with patch.object(print_pairing, "request", fake):
+            first = controller.mobile_create(config.id, "test-request-first", {"lines": [{"text": "First"}]})
+            self.assertFalse(first["automatic"])
+            headers["Authorization"] = "Bearer " + first["ticket"]
+            self.assertTrue(json.loads(controller.mobile_claim().data)["success"])
+            registered = json.loads(controller.mobile_register().data)
+            self.assertTrue(registered["success"])
+            headers["Authorization"] = "Bearer " + registered["token"]
+            self.assertFalse(json.loads(controller.mobile_next().data)["pending"])
+            second = controller.mobile_create(config.id, "test-request-second", {"lines": [{"text": "Second"}]})
+            self.assertTrue(second["automatic"])
+            next_job = json.loads(controller.mobile_next().data)
+            self.assertIn("receipt", next_job, next_job)
+            self.assertEqual(next_job["receipt"]["lines"][0]["text"], "Second")
+            self.assertFalse(json.loads(controller.mobile_next().data)["pending"])
+            httprequest.body = json.dumps({"job_id": next_job["job_id"], "state": "sent"})
+            self.assertTrue(json.loads(controller.mobile_device_result().data)["success"])
+            self.assertEqual(controller.mobile_status(second["ticket"])["state"], "sent")
+            headers["Authorization"] = "Bearer invalid"
+            self.assertEqual(controller.mobile_next().status_code, 403)

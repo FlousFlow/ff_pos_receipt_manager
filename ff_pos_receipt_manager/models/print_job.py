@@ -6,7 +6,7 @@ class FlousFlowPrintJob(models.TransientModel):
     _description = "Temporary mobile print job"
     _transient_max_hours = 1
 
-    token_hash = fields.Char(required=True, index=True)
+    token_hash = fields.Char(index=True)
     config_id = fields.Many2one("pos.config", required=True, ondelete="cascade")
     origin = fields.Char(required=True)
     request_id = fields.Char(required=True)
