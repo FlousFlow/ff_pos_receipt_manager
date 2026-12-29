@@ -223,6 +223,31 @@ function browserPairingKey(config) {
     return config?.id ? `flousflow:printer-pairing:v1:${config.id}` : null;
 }
 
+function mobilePrintKey(config) {
+    return config?.id ? `flousflow:mobile-print:v1:${config.id}` : null;
+}
+
+function mobilePrintPreferred(config) {
+    if (!/Android/i.test(globalThis.navigator?.userAgent || "") || globalThis.FlousFlowPrint?.printRaw) return false;
+    try {
+        return Boolean(mobilePrintKey(config) && globalThis.localStorage?.getItem(mobilePrintKey(config)) === "1");
+    } catch {
+        return false;
+    }
+}
+
+function setMobilePrintPreferred(config, enabled) {
+    try {
+        const key = mobilePrintKey(config);
+        if (!key) return;
+        if (enabled) globalThis.localStorage.setItem(key, "1");
+        else globalThis.localStorage.removeItem(key);
+        browserPairingState.revision++;
+    } catch {
+        // Printing remains available for this attempt when storage is disabled.
+    }
+}
+
 // Call directly from the click handler, before any RPC or awaited operation.
 // The browser may require a user gesture to authorize loopback access.
 function requestLocalPrinterAccess(config) {
@@ -422,48 +447,59 @@ function offerBrowserPairing(notification, config, requestId, retryAction) {
 
 function notifyRawApiFailure(notification, config, error, retryAction, requestId) {
     if (error.beforePrint && error.mobileReceipt && /Android/i.test(globalThis.navigator?.userAgent || "")) {
-        let close;
-        close = notification.add(_t("Local connection failed. You can open FlousFlow Print Lite to print this receipt."), {
-            type: "warning", sticky: true,
-            buttons: [{ name: _t("Prepare mobile printing"), primary: true, onClick: async () => {
-                try {
-                    const job = await rpc("/flousflow/print/mobile-create", {
-                        config_id: config.id, request_id: requestId, receipt: error.mobileReceipt,
-                    });
-                    if (!job?.success || !job.ticket || job.origin !== globalThis.location.origin) {
-                        throw new Error(_t("Mobile print authorization failed."));
-                    }
-                    const link = new URL("flousflowprint://print");
-                    link.searchParams.set("origin", job.origin);
-                    link.searchParams.set("ticket", job.ticket);
-                    close?.();
-                    notification.add(_t("Open FlousFlow Print Lite to confirm printing."), {
-                        type: "info", sticky: true,
-                        buttons: [{ name: _t("Open print app"), primary: true, onClick: () => {
-                            globalThis.location.href = link.toString();
-                            notification.add(_t("After returning from the app, check the print result before retrying."), {
-                                type: "info", sticky: true,
-                                buttons: [{ name: _t("Check print result"), primary: true, onClick: async () => {
-                                    try {
-                                        const status = await rpc("/flousflow/print/mobile-status", { ticket: job.ticket });
-                                        const message = status?.state === "sent"
-                                            ? _t("Bluetooth data was sent. Check the paper before printing again.")
-                                            : status?.state === "ready"
-                                                ? _t("The app has not claimed this print job.")
-                                                : _t("Print outcome is unknown. Check the printer before retrying.");
-                                        notification.add(message, { type: status?.state === "sent" ? "success" : "warning", sticky: true });
-                                    } catch {
-                                        notification.add(_t("Print outcome is unknown. Check the printer before retrying."), { type: "warning" });
-                                    }
-                                } }],
-                            });
-                        } }],
-                    });
-                } catch {
-                    notification.add(_t("Could not prepare mobile printing."), { type: "danger" });
+        const prepare = async () => {
+            try {
+                const job = await rpc("/flousflow/print/mobile-create", {
+                    config_id: config.id, request_id: requestId, receipt: error.mobileReceipt,
+                });
+                if (!job?.success || !job.ticket || job.origin !== globalThis.location.origin) {
+                    throw new Error(_t("Mobile print authorization failed."));
                 }
-            } }],
-        });
+                setMobilePrintPreferred(config, true);
+                const link = new URL("flousflowprint://print");
+                link.searchParams.set("origin", job.origin);
+                link.searchParams.set("ticket", job.ticket);
+                notification.add(_t("Open FlousFlow Print Lite to print this receipt."), {
+                    type: "info", sticky: true,
+                    buttons: [{ name: _t("Open print app"), primary: true, onClick: () => {
+                        globalThis.location.href = link.toString();
+                        notification.add(_t("After returning from the app, check the print result before retrying."), {
+                            type: "info", sticky: true,
+                            buttons: [{ name: _t("Check print result"), primary: true, onClick: async () => {
+                                try {
+                                    const status = await rpc("/flousflow/print/mobile-status", { ticket: job.ticket });
+                                    const message = status?.state === "sent"
+                                        ? _t("Bluetooth data was sent. Check the paper before printing again.")
+                                        : status?.state === "ready"
+                                            ? _t("The app has not claimed this print job.")
+                                            : _t("Print outcome is unknown. Check the printer before retrying.");
+                                    notification.add(message, { type: status?.state === "sent" ? "success" : "warning", sticky: true });
+                                } catch {
+                                    notification.add(_t("Print outcome is unknown. Check the printer before retrying."), { type: "warning" });
+                                }
+                            } }],
+                        });
+                    } }, { name: _t("Use local connection instead"), onClick: () => {
+                        setMobilePrintPreferred(config, false);
+                        notification.add(_t("Local connection will be used for the next print attempt."), { type: "info" });
+                    } }],
+                });
+            } catch {
+                notification.add(_t("Could not prepare mobile printing."), { type: "danger" });
+            }
+        };
+        if (error.mobilePreferred) {
+            void prepare();
+        } else {
+            let close;
+            close = notification.add(_t("Local connection failed. You can open FlousFlow Print Lite to print this receipt."), {
+                type: "warning", sticky: true,
+                buttons: [{ name: _t("Prepare mobile printing"), primary: true, onClick: async () => {
+                    close?.();
+                    await prepare();
+                } }],
+            });
+        }
         return;
     }
     if (error.status === 401 && browserPairingKey(config)) {
@@ -720,6 +756,13 @@ async function sendStructuredReceiptToRawApi(config, data, requestId) {
         paperWidthMm: receipt.paper_width_mm,
         qr: Boolean(receipt.qr_data_url),
     });
+    if (mobilePrintPreferred(config)) {
+        const error = new Error("Mobile print route selected");
+        error.beforePrint = true;
+        error.mobilePreferred = true;
+        error.mobileReceipt = receipt;
+        throw error;
+    }
     let result;
     try {
         result = await postRawPayload(config, { protocol: "ESC_POS_STRUCTURED", receipt }, requestId);
@@ -750,7 +793,7 @@ patch(PosTicketPrinterPlugin.prototype, {
         super.init(...arguments);
         const config = this.config;
         if (!globalThis.FlousFlowPrint?.printRaw && config?.ff_receipt_manager_enabled &&
-            config.ff_receipt_print_mode === "raw_api" && !browserAutoPrintEnabled(config) &&
+            config.ff_receipt_print_mode === "raw_api" && !mobilePrintPreferred(config) && !browserAutoPrintEnabled(config) &&
             (!config.ff_raw_api_token || !config.autoPrint)) {
             const requestId = newPrintRequestId();
             connectRawPrinter(config, requestId).catch((error) => {
