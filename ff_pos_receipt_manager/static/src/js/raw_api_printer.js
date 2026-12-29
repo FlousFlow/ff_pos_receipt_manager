@@ -656,6 +656,7 @@ function printable(value) {
 
 async function structuredReceiptFromData(data, config) {
     const lines = [];
+    const items = [];
     const add = (text, align = "left", size = "normal", bold = false) => {
         const value = printable(text);
         if (value) lines.push({ text: value, align, size, bold });
@@ -687,8 +688,11 @@ async function structuredReceiptFromData(data, config) {
         const name = printable(line.product_data?.display_name || line.full_product_name || line.name);
         const price = printable(line.price_subtotal_incl);
         const suffix = line.discount ? ` -${printable(line.discount)}%` : "";
+        items.push({ name, quantity: qty, unit_price: printable(line.unit_price ?? line.price_unit), total: price, note: printable(line.customer_note) });
         add(name, "right");
+        if (name) lines[lines.length - 1].item_index = items.length - 1;
         add(`${qty} x ${price}${suffix}`.trim(), "left", "small");
+        lines[lines.length - 1].item_detail = true;
         if (line.customer_note) add(`  ${printable(line.customer_note)}`, "left", "small");
     }
     if (order.general_customer_note) add(`${_t("Note:")} ${order.general_customer_note}`, "left", "small");
@@ -721,6 +725,8 @@ async function structuredReceiptFromData(data, config) {
         paper_width_mm: Number(config.ff_receipt_paper_size) || 80,
         font_profile: config.ff_receipt_font_profile || "normal",
         lines,
+        items,
+        table_labels: { name: _t("Product"), quantity: _t("Qty"), unit_price: _t("Price"), total: _t("Amount") },
         logo_data_uri: logoDataUri,
         qr_value: qrValue,
         feed_lines: 3,
